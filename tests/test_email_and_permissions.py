@@ -40,3 +40,57 @@ def test_forward_sets_reply_to_consultant(monkeypatch):
     eh.forward_to_consultant({"sender": "Alice <alice@c.com>", "subject": "S", "body": "b"},
                              None, None, 0.0, "why", to_email="bob@firm.com")
     assert "Reply-To: alice@c.com" in sent["raw"]
+
+
+# ── Phase 3 ──────────────────────────────────────────────────────────────────
+import io
+import pytest
+from modules import file_manager
+from modules.security import safe_redirect_target, content_matches_extension
+from modules.database import get_db
+
+
+@pytest.mark.parametrize("target,ok", [
+    ("/review", True), ("/log?page=2", True),
+    ("//evil.com", False), ("/\\evil.com", False), ("https://evil.com", False),
+    ("javascript:alert(1)", False), ("", False),
+])
+def test_safe_redirect_target(target, ok):
+    assert (safe_redirect_target(target, "/home") == target) is ok
+
+
+def test_content_sniffing():
+    assert content_matches_extension("a.pdf", b"%PDF-1.7")
+    assert not content_matches_extension("a.pdf", b"MZ\x90\x00")
+    assert content_matches_extension("a.xlsx", b"PK\x03\x04..")
+    assert not content_matches_extension("a.docx", b"%PDF")
+    assert content_matches_extension("a.csv", b"a,b\n1,2")
+    assert not content_matches_extension("a.csv", b"\x00\x01")
+
+
+def test_upload_rejects_disguised_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(file_manager.config, "UPLOAD_FOLDER", str(tmp_path / "up"))
+
+    class Up:
+        filename = "evil.pdf"
+        stream = io.BytesIO(b"MZ\x90 not a pdf")
+        def save(self, p): raise AssertionError("must not save")
+
+    with pytest.raises(ValueError):
+        file_manager.save_file(Up(), "Acme", "Equity", "US", "Growth", "", "", "", "returns", "", "restricted", "")
+
+
+def test_search_reembeds_files_from_a_different_model(monkeypatch):
+    monkeypatch.setattr(file_manager, "generate_embedding", lambda t: [1.0, 0.0])
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO files (filename,file_path,firm_name,asset_class,region,fund_name,data_type,"
+        "upload_date,embedding,embedding_model) VALUES ('f.pdf','/x','Acme','Eq','US','Growth',"
+        "'returns','2024-01-01','[0.1,0.2,0.3]','old-model')")
+    conn.commit(); conn.close()
+    match, score = file_manager.search_files("anything")   # would crash on 3 vs 2 dims if not re-embedded
+    assert match["filename"] == "f.pdf" and score == pytest.approx(1.0)
+    conn = get_db()
+    row = conn.execute("SELECT embedding_model FROM files").fetchone()
+    conn.close()
+    assert row["embedding_model"] == file_manager.config.EMBEDDING_MODEL

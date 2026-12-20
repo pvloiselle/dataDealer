@@ -34,6 +34,13 @@ GMAIL_SCOPES = [
     "https://www.googleapis.com/auth/gmail.modify",
 ]
 
+# ── Models ───────────────────────────────────────────────────────────────────
+CLAUDE_PARSER_MODEL   = os.getenv("CLAUDE_PARSER_MODEL", "claude-sonnet-4-6")
+CLAUDE_METADATA_MODEL = os.getenv("CLAUDE_METADATA_MODEL", "claude-haiku-4-5-20251001")
+# Local embedding model. If you change this, existing files are re-embedded
+# automatically the next time a search runs.
+EMBEDDING_MODEL       = os.getenv("EMBEDDING_MODEL", "all-mpnet-base-v2")
+
 # ── Storage ──────────────────────────────────────────────────────────────────
 UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "uploads")
 DATABASE_PATH = os.getenv("DATABASE_PATH", "database/datadealer.db")

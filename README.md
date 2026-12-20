@@ -14,7 +14,7 @@ A Flask web application that monitors a dedicated Gmail inbox for investment dat
 4. **Search** — The parsed request is converted to a text embedding and compared against all uploaded files using cosine similarity
 5. **Permission check** — If the best-matching file is marked `restricted`, the sender must be on the approved list for that fund
 6. **Route** — One of two outcomes:
-   - **Auto-send**: sender is approved + file match score ≥ high-confidence threshold + Claude parse confidence is high → file is sent directly to the consultant
+   - **Auto-send**: sender is approved **for the matched file** + sender passed SPF/DKIM + score ≥ threshold + parse confidence high + the file agrees with the request on fund, data type, share class and time period + the file is not stale → file is sent directly. Only happens when the auto-send mode is **On** (see below)
    - **Forward**: anything uncertain (unapproved sender, borderline match, low parse confidence, no file found) → forwarded to the assigned CR team member with full context, AI summary, best file match attached, and plain-English explanation of why it couldn't be auto-fulfilled
 7. **Log** — Every request is recorded in the dashboard with full audit trail regardless of outcome
 
@@ -29,13 +29,27 @@ When multiple CR team members cover different geographic regions, DataDealer can
 
 ---
 
+### Auto-send mode (Config page)
+
+| Mode | Behavior |
+|---|---|
+| **Off** | Everything is forwarded to a person |
+| **Shadow** (default) | Everything is forwarded, and the email notes when it *would* have been auto-sent. Use this to pilot safely |
+| **On** | Requests that pass every check are sent automatically |
+
+### Automatic mail is ignored
+
+Out-of-office replies, bounces, mailing-list mail and messages from the inbox's own address are logged with status `ignored` and never answered.
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.11+, Flask, Flask-APScheduler |
 | AI parsing | Anthropic Claude API (tool-use structured extraction) |
-| Semantic search | `sentence-transformers` (`all-MiniLM-L6-v2`), `numpy` — runs locally, no API cost |
+| Semantic search | `sentence-transformers` (default `all-mpnet-base-v2`, set with `EMBEDDING_MODEL`), `numpy` — runs locally, no API cost |
 | Email | Gmail API with OAuth 2.0 |
 | Database | SQLite (raw `sqlite3`, no ORM) |
 | Frontend | Jinja2 templates, Bootstrap 5.3, Bootstrap Icons, Inter font |
@@ -124,9 +138,17 @@ Copy `.env.example` to `.env` and fill in these values:
 | `GMAIL_TOKEN_FILE` | No | Path to `token.json` (default: `credentials/token.json`) |
 | `UPLOAD_FOLDER` | No | Where uploaded files are stored on disk (default: `uploads`) |
 | `DATABASE_PATH` | No | Path to the SQLite database file (default: `database/datadealer.db`) |
-| `NOTIFICATION_EMAIL` | No | If set, receives a brief email notification whenever a request enters `pending_clarification` status |
+| `NOTIFICATION_EMAIL` | No | If set, receives a brief email whenever a request enters `pending_clarification`, and an alert after 3 consecutive Gmail polling failures |
+| `EMBEDDING_MODEL` | No | Local embedding model (default `all-mpnet-base-v2`). Changing it re-embeds existing files automatically on the next search |
+| `CLAUDE_PARSER_MODEL` / `CLAUDE_METADATA_MODEL` | No | Claude models for email parsing and upload metadata suggestions |
+| `DATADEALER_ENV` | No | Set to `production` on a server (Railway sets `RAILWAY_ENVIRONMENT` automatically). The app then refuses to start without `SECRET_KEY` and `ADMIN_PASSWORD`, and uses secure cookies |
 
 ### Cloud Deployment (Railway etc.)
+
+- Attach a **persistent volume** and point `DATABASE_PATH` and `UPLOAD_FOLDER` at it — Railway's filesystem is wiped on every deploy.
+- Publish the Google OAuth consent screen to **Production**; in "Testing" mode refresh tokens expire after 7 days.
+- On a server the app cannot open a browser: if Gmail authorization is revoked, re-run the OAuth flow locally and update `GMAIL_TOKEN_JSON`.
+- Run `python scripts/backup.py` nightly and copy the archive off the machine.
 
 For platforms where credential files can't be committed to the repo, encode them as base64 environment variables:
 
@@ -161,12 +183,13 @@ DataDealer will write these to the expected paths on startup if the files don't 
 |---|---|
 | `files` | Uploaded file metadata + embedding vector |
 | `permissions` | Approved sender → fund/vehicle/share class mappings with ownership tracking |
-| `requests` | Full audit log of every email processed |
+| `requests` | Full audit log of every email processed (status: `pending`, `pending_clarification`, `auto_sent`, `forwarded`, `reviewed`, `ignored`) |
 | `strategies` | Permanent record of every strategy ever uploaded (survives file deletion) |
 | `cr_regions` | Named geographic regions for CR routing |
 | `cr_assignments` | CR team members assigned to each region |
 | `sender_profiles` | Known sender → region mappings (saved after region clarification) |
 | `users` | Dashboard user accounts (email, hashed password, role, active status) |
+| `settings` | Runtime switches such as `auto_send_mode` and `schema_version` |
 
 ---
 
@@ -178,7 +201,21 @@ Files are stored on disk in `UPLOAD_FOLDER` and indexed in the database with a s
 
 ---
 
+## Testing and Evaluation
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest                                   # unit + pipeline tests (Gmail and Claude are mocked)
+python scripts/evaluate_matching.py scripts/matching_cases.example.json   # score real matching on your data
+```
+
+---
+
 ## Safety Notes
+
+- **Permission is checked against the file that would be sent**, not only against what the email asked for.
+- **Unverified senders never receive auto-sent files** (Gmail must report SPF or DKIM pass).
+- **Domain grants:** a permission whose email is `@firm.com` covers everyone at that domain.
 
 - **Nothing is ever sent without a file being attached to a request.** Auto-sends require: approved sender + high similarity score + high parse confidence. All three must be true.
 - **Forwarded emails include the matched file as an attachment** so the CR team member can respond manually without needing to find the file themselves.

@@ -34,3 +34,6 @@ uploads/
 
 # Claude Code local settings
 .claude/
+
+# Local backups (contain real data)
+backups/

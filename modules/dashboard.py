@@ -29,6 +29,7 @@ import functools
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from extensions import limiter, csrf
+from modules.security import safe_redirect_target
 
 import config
 from modules import file_manager, permissions
@@ -114,9 +115,8 @@ def login():
             )
             conn.commit()
             conn.close()
-            next_url = request.form.get("next") or url_for("dashboard.index")
-            if not next_url.startswith("/"):
-                next_url = url_for("dashboard.index")
+            next_url = safe_redirect_target(request.form.get("next", ""),
+                                            url_for("dashboard.index"))
             return redirect(next_url)
 
         conn.close()
@@ -678,7 +678,6 @@ def strategy_details():
 
 @bp.route("/strategies/permissions/add", methods=["POST"])
 @require_admin
-@csrf.exempt
 def strategies_add_permission():
     """AJAX: add a permission from the Strategy Browser info modal."""
     data       = request.get_json() or {}
@@ -700,7 +699,6 @@ def strategies_add_permission():
 
 @bp.route("/strategies/permissions/<int:perm_id>/remove", methods=["POST"])
 @require_admin
-@csrf.exempt
 def strategies_remove_permission(perm_id):
     """AJAX: remove a permission from the Strategy Browser info modal."""
     data          = request.get_json() or {}

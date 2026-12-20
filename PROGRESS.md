@@ -76,9 +76,12 @@ Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe
 - [x] Phase 2: clarification flow fixed (parse first, store all parsed fields, resume and auto-send after reply, replier must equal original sender, 3-day expiry); `Reply-To` on forwards; auto-reply/bounce/list/own-inbox mail logged as `ignored`; undownloadable messages logged; Gmail outage vs empty inbox distinguished with alert after 3 failures; 20 MB attachment cap; `<`/`>` escaped in parser prompt
 - [x] Indexes on `requests`/`permissions`; new `requests` columns (migration-safe)
 
+- [x] Phase 3: open-redirect fix (`modules/security.py`), secure session cookies, CSRF enforced on the strategy permission endpoints, local bind 127.0.0.1, cached Gmail client (no browser prompt in production), upload content sniffing, `embedding_model` stored per file with automatic re-embed, model IDs in `config.py`, `db_session()` helper, `schema_version`, `scripts/evaluate_matching.py`, `scripts/backup.py`, README/requirements corrected
+
 **Still to do:**
 - [ ] `strategy_id`-based permissions (permissions still match fund names as text)
-- [ ] Phase 3 and 4 as in the plan
+- [ ] Phase 3 leftovers: structured `logging` instead of `print`, Railway volume/Postgres is a deployment step for the owner
+- [ ] Phase 4 as in the plan
 - Note: the project `venv` is missing `flask_wtf` and `flask_limiter` (run `pip install -r requirements.txt`), so `dashboard.py` was only syntax-checked, not imported.
 
 ## Open items / things to verify

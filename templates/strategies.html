@@ -611,7 +611,7 @@ function addPermission() {
 
     fetch('/strategies/permissions/add', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': {{ csrf_token() | tojson }}},
         body: JSON.stringify({ email, firm: _infoFirm, fund: _infoFund, vehicle, share_class: shareClass, granted_by: CURRENT_USER_EMAIL })
     })
     .then(r => {
@@ -647,7 +647,7 @@ function addPermission() {
 function removePermission(id) {
     fetch('/strategies/permissions/' + id + '/remove', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': {{ csrf_token() | tojson }}},
         body: JSON.stringify({ confirm_email: CURRENT_USER_EMAIL })
     })
     .then(r => {

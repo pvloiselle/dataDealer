@@ -10,6 +10,7 @@ Handles:
 
 import os
 import base64
+import threading
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
@@ -23,7 +24,22 @@ from googleapiclient.discovery import build
 import config
 
 
+_service = None
+_creds = None
+_service_lock = threading.Lock()
+
+
 def get_gmail_service():
+    """Return a cached Gmail client, building it only when needed."""
+    global _service, _creds
+    with _service_lock:
+        if _service is not None and _creds is not None and (_creds.valid or _creds.refresh_token):
+            return _service
+        _service = _build_gmail_service()
+        return _service
+
+
+def _build_gmail_service():
     """
     Authenticate with Gmail and return the API service object.
 
@@ -39,6 +55,11 @@ def get_gmail_service():
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
+            if config.IS_PRODUCTION:
+                raise RuntimeError(
+                    "Gmail authorization has expired or was revoked. Re-run the OAuth flow "
+                    "locally and update GMAIL_TOKEN_JSON (a server cannot open a browser)."
+                )
             if not os.path.exists(config.GMAIL_CREDENTIALS_FILE):
                 raise FileNotFoundError(
                     f"Gmail credentials file not found at: {config.GMAIL_CREDENTIALS_FILE}\n"
@@ -54,6 +75,8 @@ def get_gmail_service():
         with open(config.GMAIL_TOKEN_FILE, "w") as token_file:
             token_file.write(creds.to_json())
 
+    global _creds
+    _creds = creds
     return build("gmail", "v1", credentials=creds)
 
 

@@ -7,7 +7,10 @@ The init_db() function creates all tables on first run.
 
 import sqlite3
 import os
+import contextlib
 import config
+
+SCHEMA_VERSION = 3
 
 
 def get_db():
@@ -20,6 +23,16 @@ def get_db():
     conn.row_factory = sqlite3.Row  # access columns by name
     conn.execute("PRAGMA journal_mode=WAL")  # safer for concurrent reads
     return conn
+
+
+@contextlib.contextmanager
+def db_session():
+    """`with db_session() as conn:` — always closes the connection, even on errors."""
+    conn = get_db()
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def init_db():
@@ -222,6 +235,9 @@ def init_db():
     _add_column_if_missing(conn, "files", "next_update_date", "TEXT", file_cols2)
     conn.commit()
 
+    _add_column_if_missing(conn, "files", "embedding_model", "TEXT", file_cols2)
+    conn.commit()
+
     file_cols3 = [row[1] for row in conn.execute("PRAGMA table_info(files)").fetchall()]
     _add_column_if_missing(conn, "files", "superseded_by", "INTEGER", file_cols3)
     conn.commit()
@@ -232,6 +248,9 @@ def init_db():
     _add_column_if_missing(conn, "users", "last_login",           "TEXT", user_cols)
     conn.commit()
 
+    conn.execute("INSERT INTO settings (key, value) VALUES ('schema_version', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(SCHEMA_VERSION),))
+    conn.commit()
     conn.close()
     print("[DB] Database initialized successfully.")
 

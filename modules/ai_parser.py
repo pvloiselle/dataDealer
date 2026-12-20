@@ -172,7 +172,7 @@ def parse_email_request(subject: str, body: str) -> dict | None:
 
     try:
         response = client.messages.create(
-            model="claude-sonnet-4-6",
+            model=config.CLAUDE_PARSER_MODEL,
             max_tokens=1024,
             tools=tools,
             # "any" forces Claude to use a tool — it cannot respond with plain text

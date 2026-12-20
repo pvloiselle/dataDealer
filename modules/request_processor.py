@@ -485,7 +485,7 @@ def _extract_region_from_reply(body: str, valid_regions: list) -> str:
         client = Anthropic(api_key=config.ANTHROPIC_API_KEY)
         regions_list = "\n".join(f"- {r}" for r in valid_regions)
         response = client.messages.create(
-            model="claude-sonnet-4-6",
+            model=config.CLAUDE_PARSER_MODEL,
             max_tokens=64,
             messages=[{
                 "role": "user",

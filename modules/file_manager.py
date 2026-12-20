@@ -20,6 +20,7 @@ from werkzeug.utils import secure_filename
 
 import config
 from modules.database import get_db
+from modules.security import content_matches_extension
 
 
 # ── Embedding Model ───────────────────────────────────────────────────────────
@@ -35,10 +36,9 @@ def _get_model():
     if _embedding_model is None:
         from sentence_transformers import SentenceTransformer
         print("[Files] Loading embedding model (first time only — may take 15-20 seconds)...")
-        # all-mpnet-base-v2 is significantly more accurate than all-MiniLM-L6-v2 at
-        # distinguishing fine-grained differences (e.g. large cap vs small cap growth).
-        # It's larger (~400MB) but only loads once per session.
-        _embedding_model = SentenceTransformer("all-mpnet-base-v2")
+        # Default all-mpnet-base-v2 is more accurate than all-MiniLM-L6-v2 at telling
+        # similar strategies apart (~400MB, loads once per session). Set via EMBEDDING_MODEL.
+        _embedding_model = SentenceTransformer(config.EMBEDDING_MODEL)
         print("[Files] Embedding model loaded.")
     return _embedding_model
 
@@ -228,6 +228,11 @@ def save_file(file, firm_name: str, asset_class: str, region: str, fund_name: st
         filename = f"{name}_{timestamp}{ext}"
         file_path = os.path.join(folder, filename)
 
+    head = file.stream.read(16)
+    file.stream.seek(0)
+    if not content_matches_extension(file.filename, head):
+        raise ValueError("The file's contents do not match its extension.")
+
     file.save(file_path)
     print(f"[Files] Saved file to: {file_path}")
 
@@ -243,8 +248,8 @@ def save_file(file, firm_name: str, asset_class: str, region: str, fund_name: st
         INSERT INTO files (filename, file_path, firm_name, asset_class, region, fund_name,
                            vehicle, share_class, investment_style, data_type, time_period,
                            access_level, upload_date, description, embedding,
-                           update_cadence, next_update_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           update_cadence, next_update_date, embedding_model)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             filename,
@@ -264,6 +269,7 @@ def save_file(file, firm_name: str, asset_class: str, region: str, fund_name: st
             json.dumps(embedding),
             update_cadence or "",
             next_update_date,
+            config.EMBEDDING_MODEL,
         ),
     )
     # Register the strategy — INSERT OR IGNORE keeps a permanent record even if the
@@ -326,7 +332,19 @@ def search_files(query_text: str) -> tuple[dict | None, float]:
     query_embedding = generate_embedding(query_text)
 
     conn = get_db()
-    files = conn.execute("SELECT * FROM files WHERE superseded_by IS NULL").fetchall()
+    files = [dict(f) for f in conn.execute("SELECT * FROM files WHERE superseded_by IS NULL").fetchall()]
+    # Re-embed anything built with a different (or unknown) model: vectors from
+    # different models are not comparable and may not even have the same length.
+    for f in files:
+        if f.get("embedding_model") != config.EMBEDDING_MODEL:
+            text = build_file_text(f["firm_name"], f["asset_class"], f["region"], f["fund_name"],
+                                   f["vehicle"], f["share_class"], f["investment_style"],
+                                   f["data_type"], f["time_period"], f["description"])
+            f["embedding"] = json.dumps(generate_embedding(text))
+            f["embedding_model"] = config.EMBEDDING_MODEL
+            conn.execute("UPDATE files SET embedding=?, embedding_model=? WHERE id=?",
+                         (f["embedding"], f["embedding_model"], f["id"]))
+    conn.commit()
     conn.close()
 
     if not files:

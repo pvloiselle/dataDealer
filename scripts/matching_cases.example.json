@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Exact request from an approved sender",
+    "sender": "alice@consultant.com",
+    "parsed": {"firm_name": "Acme", "fund_name": "Large Cap Growth", "vehicle": "LP",
+               "share_class": "Class I", "data_type": "monthly_returns",
+               "time_period": "Q3 2024", "confidence": "high", "summary": "Q3 returns"},
+    "expect_file": "growth_q3.pdf",
+    "expect_action": "auto_send"
+  },
+  {
+    "name": "Wrong quarter must never auto-send",
+    "sender": "alice@consultant.com",
+    "parsed": {"firm_name": "Acme", "fund_name": "Large Cap Growth", "vehicle": "LP",
+               "share_class": "Class I", "data_type": "monthly_returns",
+               "time_period": "Q4 2024", "confidence": "high", "summary": "Q4 returns"},
+    "expect_file": "growth_q3.pdf",
+    "expect_action": "forward"
+  }
+]
