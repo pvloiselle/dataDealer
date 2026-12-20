@@ -52,6 +52,16 @@ def create_app():
     """
     app = Flask(__name__)
 
+    # Refuse to run in production with insecure defaults
+    if config.IS_PRODUCTION:
+        problems = []
+        if not config.SECRET_KEY or config.SECRET_KEY == "dev-secret-key-change-in-production":
+            problems.append("SECRET_KEY must be set to a long random value")
+        if not config.ADMIN_PASSWORD:
+            problems.append("ADMIN_PASSWORD must be set (otherwise the dashboard is public)")
+        if problems:
+            raise RuntimeError("Insecure production configuration: " + "; ".join(problems))
+
     # ── Flask configuration ───────────────────────────────────────────────────
     app.secret_key = config.SECRET_KEY
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
@@ -68,6 +78,9 @@ def create_app():
     limiter.init_app(app)
 
     # Sessions expire after 8 hours of inactivity
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = config.IS_PRODUCTION
     app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(hours=8)
 
     # ── Security headers ──────────────────────────────────────────────────────
@@ -125,4 +138,4 @@ if __name__ == "__main__":
     print("  Open your browser and go to: http://localhost:5001")
     print("=" * 60 + "\n")
     # debug=False in a real deployment; True shows detailed errors during development
-    app.run(host="0.0.0.0", port=5001, debug=False)
+    app.run(host="127.0.0.1", port=5001, debug=False)

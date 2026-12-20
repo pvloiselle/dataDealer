@@ -72,9 +72,12 @@ Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe
 - [x] Phase 1: new `modules/routing.py` with `decide_route()`; used by `process_email` and `reprocess_request`. Permission is now checked against the matched FILE; fund, data type, share class, period and staleness mismatches block auto-send
 - [x] Phase 1: `granted_by` comes from the logged-in session (client value only a fallback when login is disabled)
 
+- [x] Phase 1 (rest): SPF/DKIM sender verification (unverified senders never auto-send); domain-level permissions (`@firm.com`); fail-closed startup when `RAILWAY_ENVIRONMENT` or `DATADEALER_ENV=production` is set and `SECRET_KEY`/`ADMIN_PASSWORD` are missing
+- [x] Phase 2: clarification flow fixed (parse first, store all parsed fields, resume and auto-send after reply, replier must equal original sender, 3-day expiry); `Reply-To` on forwards; auto-reply/bounce/list/own-inbox mail logged as `ignored`; undownloadable messages logged; Gmail outage vs empty inbox distinguished with alert after 3 failures; 20 MB attachment cap; `<`/`>` escaped in parser prompt
+- [x] Indexes on `requests`/`permissions`; new `requests` columns (migration-safe)
+
 **Still to do:**
-- [ ] Phase 1: sender authentication (SPF/DKIM from `Authentication-Results`; `decide_route` already accepts `sender_verified`), `strategy_id` permissions + domain grants, fail-closed startup (held: local `.env` has no `ADMIN_PASSWORD`/`ADMIN_EMAIL`, so it would stop the local app from starting)
-- [ ] Phase 2: clarification flow (parse before region check, store all parsed fields, auto-send after reply), Reply-To on forwards, auto-reply/loop filters, no silent loss, attachment size cap, escape `</email>`
+- [ ] `strategy_id`-based permissions (permissions still match fund names as text)
 - [ ] Phase 3 and 4 as in the plan
 - Note: the project `venv` is missing `flask_wtf` and `flask_limiter` (run `pip install -r requirements.txt`), so `dashboard.py` was only syntax-checked, not imported.
 

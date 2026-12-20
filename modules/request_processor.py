@@ -37,49 +37,13 @@ def process_email(msg: dict) -> None:
     print(f"[Processor]    Subject: {subject}")
 
     # ── Step 1: Log the request immediately ──────────────────────────────────
-    request_id = _create_request_record(sender, subject, body)
+    sender_verified = bool(msg.get("sender_verified", False))
+    request_id = _create_request_record(sender, subject, body, sender_verified)
 
     sender_email = _extract_email_address(sender)
 
-    # ── Step 1b: CR region routing (if configured) ────────────────────────────
-    from modules import cr_routing as cr_mod
-    assigned_to = None
-    if cr_mod.cr_routing_enabled():
-        region = cr_mod.get_sender_region(sender_email)
-        if region is None:
-            # Unknown region — send clarification and halt
-            print(f"[Processor] Sender region unknown — sending clarification to {sender_email}.")
-            region_list = [r["region_name"] for r in cr_mod.get_all_regions()]
-            sent_id = email_handler.send_clarification_email(
-                thread_id=thread_id,
-                to_email=sender_email,
-                original_subject=subject,
-                region_list=region_list,
-            )
-            conn = get_db()
-            conn.execute(
-                "UPDATE requests SET status='pending_clarification', clarification_thread_id=?, draft_id=? WHERE id=?",
-                (thread_id, sent_id, request_id)
-            )
-            conn.commit()
-            conn.close()
-            print(f"[Processor] Request {request_id} set to pending_clarification.")
-            _notify_queue(
-                to_email=assigned_to or config.NOTIFICATION_EMAIL,
-                sender_email=sender_email,
-                subject=subject,
-                parse_summary=None,
-                status="pending_clarification",
-                request_id=request_id,
-            )
-            return
-        else:
-            member = cr_mod.get_least_loaded_member(region)
-            assigned_to = member["member_email"] if member else None
-            load = member["outstanding_count"] if member else "N/A"
-            print(f"[Processor] Sender region: '{region}', assigned to: {assigned_to} (outstanding: {load})")
-
-    # ── Step 2: Parse with Claude ─────────────────────────────────────────────
+    # ── Step 2: Parse with Claude (before any region check, so the parsed
+    #            request is stored and can be resumed after a clarification) ──
     parsed = ai_parser.parse_email_request(subject, body)
 
     if not parsed:
@@ -92,13 +56,51 @@ def process_email(msg: dict) -> None:
             reason="The AI was unable to extract structured data from this email. "
                    "It may be malformed, off-topic, or written in an unexpected format. "
                    "Please review the original email and respond manually if appropriate.",
-            to_email=assigned_to or config.CONSULTANT_EMAIL,
+            to_email=config.CONSULTANT_EMAIL,
         )
         _update_request(request_id, status="forwarded",
                         flag_reason="AI parsing failed.", forwarded_id=sent_id)
         return
 
     _update_parsed_fields(request_id, parsed)
+
+    # ── Step 3: CR region routing (if configured) ─────────────────────────────
+    from modules import cr_routing as cr_mod
+    assigned_to = None
+    if cr_mod.cr_routing_enabled():
+        region = cr_mod.get_sender_region(sender_email)
+        if region is None:
+            # Unknown region — send clarification and hold the (already parsed) request
+            print("[Processor] Sender region unknown — sending clarification.")
+            region_list = [r["region_name"] for r in cr_mod.get_all_regions()]
+            sent_id = email_handler.send_clarification_email(
+                thread_id=thread_id,
+                to_email=sender_email,
+                original_subject=subject,
+                region_list=region_list,
+            )
+            conn = get_db()
+            conn.execute(
+                "UPDATE requests SET status='pending_clarification', clarification_thread_id=?, "
+                "draft_id=?, clarification_sent_at=? WHERE id=?",
+                (thread_id, sent_id, datetime.datetime.now().isoformat(), request_id)
+            )
+            conn.commit()
+            conn.close()
+            print(f"[Processor] Request {request_id} set to pending_clarification.")
+            _notify_queue(
+                to_email=config.NOTIFICATION_EMAIL,
+                sender_email=sender_email,
+                subject=subject,
+                parse_summary=parsed.get("summary"),
+                status="pending_clarification",
+                request_id=request_id,
+            )
+            return
+        member = cr_mod.get_least_loaded_member(region)
+        assigned_to = member["member_email"] if member else None
+        load = member["outstanding_count"] if member else "N/A"
+        print(f"[Processor] Sender region: '{region}', assigned to: {assigned_to} (outstanding: {load})")
 
     firm_name    = parsed.get("firm_name")
     fund_name    = parsed.get("fund_name")
@@ -113,7 +115,8 @@ def process_email(msg: dict) -> None:
     matched_file, score = file_manager.search_files(query)
 
     # ── Step 4: Decide route (permission is checked against the matched FILE) ──
-    decision = routing.decide_route(sender_email, parsed, matched_file, score)
+    decision = routing.decide_route(sender_email, parsed, matched_file, score,
+                                    sender_verified=sender_verified)
     approved = decision["approved"]
     is_confident = decision["action"] == "auto_send"
 
@@ -277,12 +280,19 @@ def poll_and_process_inbox() -> int:
 
     try:
         unread = email_handler.get_unread_messages()
+        _poll_failed(None)
     except FileNotFoundError as e:
         print(f"[Scheduler] Gmail not configured yet: {e}")
         return 0
     except Exception as e:
         print(f"[Scheduler] Error connecting to Gmail: {e}")
+        _poll_failed(e)
         return 0
+
+    try:
+        expire_stale_clarifications()
+    except Exception as e:
+        print(f"[Scheduler] Error expiring stale clarifications: {e}")
 
     if not unread:
         print("[Scheduler] No new emails.")
@@ -297,6 +307,12 @@ def poll_and_process_inbox() -> int:
 
         msg = email_handler.get_message_details(msg_id)
         if not msg:
+            _log_hard_failure({"sender": "unknown", "subject": f"(message {msg_id})", "body": ""},
+                              "Could not download this message from Gmail.")
+            continue
+
+        if msg.get("auto_generated"):
+            _log_ignored(msg, "Automatic message (out-of-office, bounce, list mail or own inbox) — no reply sent.")
             continue
 
         try:
@@ -324,11 +340,12 @@ def _extract_email_address(sender: str) -> str:
     return sender.lower()
 
 
-def _create_request_record(sender, subject, body) -> int:
+def _create_request_record(sender, subject, body, sender_verified=False) -> int:
     conn = get_db()
     cursor = conn.execute(
-        "INSERT INTO requests (sender_email, subject, body, received_at, status) VALUES (?, ?, ?, ?, 'pending')",
-        (sender, subject, body, datetime.datetime.now().isoformat()),
+        "INSERT INTO requests (sender_email, subject, body, received_at, status, sender_verified) "
+        "VALUES (?, ?, ?, ?, 'pending', ?)",
+        (sender, subject, body, datetime.datetime.now().isoformat(), 1 if sender_verified else 0),
     )
     conn.commit()
     request_id = cursor.lastrowid
@@ -341,18 +358,37 @@ def _update_parsed_fields(request_id, parsed):
     conn.execute(
         """
         UPDATE requests SET
-            parsed_fund=?, parsed_vehicle=?, parsed_data_type=?, parsed_period=?,
+            parsed_firm=?, parsed_fund=?, parsed_vehicle=?, parsed_share_class=?,
+            parsed_asset_class=?, parsed_region=?, parsed_data_type=?, parsed_period=?,
             parse_confidence=?, parse_summary=?
         WHERE id=?
         """,
         (
-            parsed.get("fund_name"), parsed.get("vehicle"), parsed.get("data_type"),
-            parsed.get("time_period"), parsed.get("confidence"), parsed.get("summary"),
+            parsed.get("firm_name"), parsed.get("fund_name"), parsed.get("vehicle"),
+            parsed.get("share_class"), parsed.get("asset_class"), parsed.get("region"),
+            parsed.get("data_type"), parsed.get("time_period"),
+            parsed.get("confidence"), parsed.get("summary"),
             request_id,
         ),
     )
     conn.commit()
     conn.close()
+
+
+def _parsed_from_row(row: dict) -> dict:
+    """Rebuild the parsed-request dict from the columns stored on a requests row."""
+    return {
+        "firm_name":   row.get("parsed_firm"),
+        "fund_name":   row.get("parsed_fund"),
+        "vehicle":     row.get("parsed_vehicle"),
+        "share_class": row.get("parsed_share_class"),
+        "asset_class": row.get("parsed_asset_class"),
+        "region":      row.get("parsed_region"),
+        "data_type":   row.get("parsed_data_type"),
+        "time_period": row.get("parsed_period"),
+        "confidence":  row.get("parse_confidence"),
+        "summary":     row.get("parse_summary"),
+    }
 
 
 def _update_request(request_id, status, matched_file_id=None,
@@ -372,6 +408,39 @@ def _update_request(request_id, status, matched_file_id=None,
             datetime.datetime.now().isoformat() if status == "auto_sent" else None,
             request_id,
         ),
+    )
+    conn.commit()
+    conn.close()
+
+
+_consecutive_poll_failures = 0
+POLL_FAILURE_ALERT_THRESHOLD = 3
+
+
+def _poll_failed(error) -> None:
+    """Track consecutive Gmail failures; alert a human when it keeps happening."""
+    global _consecutive_poll_failures
+    if error is None:
+        _consecutive_poll_failures = 0
+        return
+    _consecutive_poll_failures += 1
+    if _consecutive_poll_failures == POLL_FAILURE_ALERT_THRESHOLD:
+        print(f"[Scheduler] ALERT: {_consecutive_poll_failures} consecutive Gmail failures: {error}")
+        _notify_queue(
+            to_email=config.NOTIFICATION_EMAIL, sender_email="(system)",
+            subject="Gmail polling is failing", parse_summary=str(error)[:200],
+            status="system_alert", request_id=0,
+        )
+
+
+def _log_ignored(msg, why: str) -> None:
+    """Record a message we deliberately did not act on, so nothing vanishes silently."""
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO requests (sender_email, subject, body, received_at, status, flag_reason) "
+        "VALUES (?, ?, ?, ?, 'ignored', ?)",
+        (msg.get("sender", "unknown"), msg.get("subject", ""), msg.get("body", ""),
+         datetime.datetime.now().isoformat(), why),
     )
     conn.commit()
     conn.close()
@@ -452,6 +521,12 @@ def handle_clarification_reply(msg: dict, original_request: dict) -> None:
 
     print(f"[Processor] Handling clarification reply from {sender_email}")
 
+    if sender_email != _extract_email_address(original_request.get("sender_email", "")):
+        # Someone else replied in the thread (e.g. a CC'd colleague): never let
+        # them set the region or release the held request. Log and leave it pending.
+        _log_ignored(msg, "Reply in a clarification thread from a different sender.")
+        return
+
     regions = [r["region_name"] for r in cr_routing.get_all_regions()]
     region = _extract_region_from_reply(body, regions)
 
@@ -477,30 +552,16 @@ def handle_clarification_reply(msg: dict, original_request: dict) -> None:
     load = member["outstanding_count"] if member else "N/A"
     print(f"[Processor] Region '{region}' confirmed for {sender_email}, assigned to: {assigned_to} (outstanding: {load})")
 
-    # Reconstruct parsed data from stored request fields
-    original_parsed = {
-        "firm_name": original_request.get("parsed_firm"),
-        "fund_name": original_request.get("parsed_fund"),
-        "vehicle": original_request.get("parsed_vehicle"),
-        "data_type": original_request.get("parsed_data_type"),
-        "time_period": original_request.get("parsed_period"),
-        "confidence": original_request.get("parse_confidence"),
-        "summary": original_request.get("parse_summary"),
-    }
-
-    # Re-run file search
+    # Resume the original request from the fields stored when it first arrived
+    original_parsed = _parsed_from_row(original_request)
     query = build_search_query(original_parsed)
-    matched_file, score = file_manager.search_files(query)
+    matched_file, score = (file_manager.search_files(query) if query
+                           else (None, 0.0))
 
-    # Check permissions against the matched file
-    approved = routing.check_approval(sender_email, matched_file)
-
-    reason = f"Region identified as '{region}'. " + _build_uncertainty_reason(
-        approved, original_parsed, matched_file, score,
-        original_parsed.get("confidence", "low"),
-        original_parsed.get("fund_name"),
-        original_parsed.get("vehicle"), None
-    )
+    # Both the original email and the reply must have come from a verified sender
+    verified = bool(original_request.get("sender_verified")) and bool(msg.get("sender_verified", False))
+    decision = routing.decide_route(sender_email, original_parsed, matched_file, score,
+                                    sender_verified=verified)
 
     original_msg = {
         "sender": original_request["sender_email"],
@@ -509,6 +570,30 @@ def handle_clarification_reply(msg: dict, original_request: dict) -> None:
         "thread_id": original_request.get("clarification_thread_id", ""),
     }
 
+    if decision["action"] == "auto_send":
+        sent_id = email_handler.send_auto_response(
+            thread_id=original_msg["thread_id"],
+            to_email=sender_email,
+            original_subject=original_msg["subject"],
+            attachment_path=matched_file["file_path"],
+            parsed_summary=original_parsed.get("summary") or "data request",
+            upload_date=(matched_file.get("upload_date") or "")[:10],
+        )
+        if sent_id:
+            conn = get_db()
+            conn.execute(
+                """UPDATE requests SET status='auto_sent', assigned_to=?, matched_file_id=?,
+                   draft_id=?, flag_reason=NULL, handled_at=? WHERE id=?""",
+                (assigned_to, matched_file["id"], sent_id,
+                 datetime.datetime.now().isoformat(), original_request["id"])
+            )
+            conn.commit()
+            conn.close()
+            print("[Processor] Clarification reply processed — file auto-sent.")
+            return
+
+    reason = f"Region identified as '{region}'. " + _combine_reason(
+        decision, original_parsed, matched_file, score)
     sent_id = email_handler.forward_to_consultant(
         original_msg=original_msg,
         parsed=original_parsed,
@@ -530,6 +615,33 @@ def handle_clarification_reply(msg: dict, original_request: dict) -> None:
     conn.commit()
     conn.close()
     print(f"[Processor] Clarification reply processed — original request re-routed to {assigned_to or config.CONSULTANT_EMAIL}.")
+
+
+def expire_stale_clarifications(max_age_days: int = 3) -> int:
+    """
+    Requests waiting on a region reply for too long are forwarded to the
+    fallback consultant so they are not stuck forever. Returns how many.
+    """
+    cutoff = (datetime.datetime.now() - datetime.timedelta(days=max_age_days)).isoformat()
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT * FROM requests WHERE status='pending_clarification' "
+        "AND COALESCE(clarification_sent_at, received_at) < ?", (cutoff,)
+    ).fetchall()
+    conn.close()
+    count = 0
+    for r in rows:
+        r = dict(r)
+        reason = (f"The sender never replied to the region clarification email "
+                  f"(waited {max_age_days}+ days). Please follow up manually.")
+        sent_id = email_handler.forward_to_consultant(
+            original_msg={"sender": r["sender_email"], "subject": r["subject"], "body": r["body"]},
+            parsed=_parsed_from_row(r) if r.get("parse_summary") else None,
+            matched_file=None, match_score=0.0, reason=reason,
+        )
+        _update_request(r["id"], status="forwarded", flag_reason=reason, forwarded_id=sent_id)
+        count += 1
+    return count
 
 
 def _notify_queue(to_email, sender_email, subject, parse_summary, status, request_id):
@@ -570,16 +682,7 @@ def reprocess_request(request_id: int) -> str:
 
     row = dict(row)
 
-    # Reconstruct parsed from stored columns
-    parsed = {
-        "firm_name":   row.get("parsed_firm"),
-        "fund_name":   row.get("parsed_fund"),
-        "vehicle":     row.get("parsed_vehicle"),
-        "data_type":   row.get("parsed_data_type"),
-        "time_period": row.get("parsed_period"),
-        "confidence":  row.get("parse_confidence"),
-        "summary":     row.get("parse_summary"),
-    }
+    parsed = _parsed_from_row(row)
 
     from modules import ai_parser
     query = ai_parser.build_search_query(parsed) or parsed.get("summary") or ""
@@ -596,7 +699,8 @@ def reprocess_request(request_id: int) -> str:
     parse_conf  = parsed.get("confidence", "low")
     parse_summary = parsed.get("summary", "data request")
 
-    decision = routing.decide_route(sender_email, parsed, matched_file, score)
+    decision = routing.decide_route(sender_email, parsed, matched_file, score,
+                                    sender_verified=bool(row.get("sender_verified")))
     approved = decision["approved"]
     is_confident = decision["action"] == "auto_send"
 

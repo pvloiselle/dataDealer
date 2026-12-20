@@ -76,3 +76,9 @@ ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "")
 # Email address to notify when a request enters the pending_clarification queue.
 # Leave blank to disable queue notifications.
 NOTIFICATION_EMAIL = os.getenv("NOTIFICATION_EMAIL", "")
+
+# ── Deployment safety ─────────────────────────────────────────────────────────
+# True when running on a hosted platform (Railway sets RAILWAY_ENVIRONMENT) or
+# when DATADEALER_ENV=production. In that case startup refuses to run with
+# insecure defaults (see app.py).
+IS_PRODUCTION = bool(os.getenv("RAILWAY_ENVIRONMENT")) or os.getenv("DATADEALER_ENV", "").lower() == "production"

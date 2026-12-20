@@ -62,19 +62,53 @@ def get_unread_messages():
     Fetch all unread messages from the inbox.
     Returns a list of message ID dicts, or an empty list if none.
     """
-    try:
-        service = get_gmail_service()
-        result = service.users().messages().list(
-            userId="me",
-            labelIds=["INBOX"],
-            q="is:unread"
-        ).execute()
-        messages = result.get("messages", [])
-        print(f"[Email] Found {len(messages)} unread message(s).")
-        return messages
-    except Exception as e:
-        print(f"[Email] Error fetching unread messages: {e}")
-        return []
+    # Errors propagate on purpose so the poller can tell "Gmail is down"
+    # apart from "no new mail" and alert someone.
+    service = get_gmail_service()
+    result = service.users().messages().list(
+        userId="me",
+        labelIds=["INBOX"],
+        q="is:unread"
+    ).execute()
+    messages = result.get("messages", [])
+    print(f"[Email] Found {len(messages)} unread message(s).")
+    return messages
+
+
+MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024  # Gmail's hard limit is 25 MB incl. encoding overhead
+
+
+def is_sender_verified(auth_results: str) -> bool:
+    """
+    True if Gmail's Authentication-Results header shows the message passed
+    DKIM or SPF. A spoofed From address normally fails both.
+    A missing header counts as NOT verified.
+    """
+    ar = (auth_results or "").lower()
+    return "dkim=pass" in ar or "spf=pass" in ar
+
+
+def is_auto_generated(headers: dict, sender: str) -> bool:
+    """
+    True for out-of-office replies, bounces, mailing-list mail, and the
+    inbox's own messages, none of which should ever get an automatic reply.
+    """
+    h = {k.lower(): (v or "").strip().lower() for k, v in headers.items()}
+    if h.get("auto-submitted", "no") not in ("", "no"):
+        return True
+    if h.get("precedence") in ("bulk", "junk", "list", "auto_reply"):
+        return True
+    if "list-id" in h or "x-autoreply" in h or "x-autorespond" in h:
+        return True
+    addr = sender.lower()
+    if "<" in addr and ">" in addr:
+        addr = addr.split("<")[1].split(">")[0]
+    addr = addr.strip()
+    local = addr.split("@")[0]
+    if local in ("mailer-daemon", "postmaster") or local.startswith("no-reply") or local.startswith("noreply"):
+        return True
+    own = (config.GMAIL_INBOX_EMAIL or "").strip().lower()
+    return bool(own) and addr == own
 
 
 def get_message_details(message_id):
@@ -94,8 +128,13 @@ def get_message_details(message_id):
         sender = headers.get("From", "")
         subject = headers.get("Subject", "(no subject)")
         body = _extract_body(msg["payload"])
+        # Gmail header names are case-insensitive; normalise lookups
+        lower_headers = {k.lower(): v for k, v in headers.items()}
 
         return {
+            "reply_to": lower_headers.get("reply-to", ""),
+            "auto_generated": is_auto_generated(headers, sender),
+            "sender_verified": is_sender_verified(lower_headers.get("authentication-results", "")),
             "id": msg["id"],
             "thread_id": msg.get("threadId", ""),
             "sender": sender,
@@ -184,6 +223,10 @@ def send_auto_response(thread_id, to_email, original_subject, attachment_path, p
     try:
         service = get_gmail_service()
         filename = os.path.basename(attachment_path)
+
+        if os.path.getsize(attachment_path) > MAX_ATTACHMENT_BYTES:
+            print(f"[Email] Attachment {filename} is too large to email — not sending.")
+            return None
 
         body_text = (
             f"Dear Consultant,\n\n"
@@ -283,6 +326,13 @@ def send_queue_notification(to_email, sender_email, subject, parse_summary, stat
         print(f"[Email] Failed to send queue notification: {e}")
 
 
+def _sender_address(sender: str) -> str:
+    sender = (sender or "").strip()
+    if "<" in sender and ">" in sender:
+        return sender.split("<")[1].split(">")[0].strip()
+    return sender
+
+
 def forward_to_consultant(original_msg, parsed, matched_file, match_score, reason, to_email=None):
     """
     Forward an uncertain or unapproved request to the human consultant email
@@ -360,13 +410,23 @@ def forward_to_consultant(original_msg, parsed, matched_file, match_score, reaso
         message = MIMEMultipart()
         message["To"] = consultant_email
         message["Subject"] = f"[DataDealer] Uncertain Request — {subject}"
+        # Replies from the CR member go straight to the consultant, not back
+        # into the DataDealer inbox where they would be processed as new requests.
+        reply_to = original_msg.get("reply_to") or _sender_address(sender)
+        if reply_to and "@" in reply_to:
+            message["Reply-To"] = reply_to
         message.attach(MIMEText(body_text, "plain"))
 
         # If a file was matched, attach it so the consultant can send it directly
         # if they decide the request is valid
         if matched_file and matched_file.get("file_path"):
             file_path = matched_file["file_path"]
-            if os.path.exists(file_path):
+            if os.path.exists(file_path) and os.path.getsize(file_path) > MAX_ATTACHMENT_BYTES:
+                body_text += (f"\n\n[Note: the matched file '{os.path.basename(file_path)}' is too large "
+                              f"to attach. Find it in the DataDealer uploads.]")
+                message.set_payload(None)
+                message.attach(MIMEText(body_text, "plain"))
+            elif os.path.exists(file_path):
                 with open(file_path, "rb") as f:
                     attachment = MIMEBase("application", "octet-stream")
                     attachment.set_payload(f.read())

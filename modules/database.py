@@ -205,6 +205,18 @@ def init_db():
     _add_column_if_missing(conn, "requests", "assigned_to",               "TEXT", req_cols)
     _add_column_if_missing(conn, "requests", "clarification_thread_id",   "TEXT", req_cols)
 
+    for col, typ in (("sender_verified", "INTEGER NOT NULL DEFAULT 0"),
+                     ("parsed_share_class", "TEXT"), ("parsed_asset_class", "TEXT"),
+                     ("parsed_region", "TEXT"), ("clarification_sent_at", "TEXT")):
+        _add_column_if_missing(conn, "requests", col, typ, req_cols)
+    conn.commit()
+    for idx, tbl, cols in (("idx_requests_status", "requests", "status"),
+                           ("idx_requests_assigned", "requests", "assigned_to"),
+                           ("idx_requests_thread", "requests", "clarification_thread_id"),
+                           ("idx_perm_email", "permissions", "email_address")):
+        conn.execute(f"CREATE INDEX IF NOT EXISTS {idx} ON {tbl}({cols})")
+    conn.commit()
+
     file_cols2 = [row[1] for row in conn.execute("PRAGMA table_info(files)").fetchall()]
     _add_column_if_missing(conn, "files", "update_cadence",   "TEXT", file_cols2)
     _add_column_if_missing(conn, "files", "next_update_date", "TEXT", file_cols2)

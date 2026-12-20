@@ -23,6 +23,9 @@ def is_approved(sender_email: str, fund_name: str | None, firm_name: str | None 
       2. email + fund + vehicle (any share class)
       3. email + fund (any vehicle or share class — blanket fund approval)
 
+    A permission whose email is a bare domain such as "@acme.com" applies to
+    every sender at that domain.
+
     Leaving vehicle and share_class blank when adding a permission grants
     access to all vehicles and share classes within that fund.
     """
@@ -34,18 +37,19 @@ def is_approved(sender_email: str, fund_name: str | None, firm_name: str | None 
         sender_email = sender_email.split("<")[1].split(">")[0].strip()
 
     conn = get_db()
+    domain_grant = "@" + sender_email.split("@")[-1] if "@" in sender_email else sender_email
 
     row = conn.execute(
         """
         SELECT id FROM permissions
-        WHERE LOWER(email_address) = ?
+        WHERE LOWER(email_address) IN (?, ?)
           AND LOWER(fund_name) = ?
           AND (firm_name    = '' OR firm_name    IS NULL OR LOWER(firm_name)    = LOWER(COALESCE(?, '')))
           AND (vehicle      = '' OR vehicle      IS NULL OR LOWER(vehicle)      = LOWER(COALESCE(?, '')))
           AND (share_class  = '' OR share_class  IS NULL OR LOWER(share_class)  = LOWER(COALESCE(?, '')))
         LIMIT 1
         """,
-        (sender_email, fund_name.lower(), firm_name or "", vehicle or "", share_class or ""),
+        (sender_email, domain_grant, fund_name.lower(), firm_name or "", vehicle or "", share_class or ""),
     ).fetchone()
 
     conn.close()
