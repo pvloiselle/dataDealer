@@ -85,8 +85,8 @@ Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe
 - [ ] Structured `logging` instead of `print`
 - [ ] Deployment steps for the owner: Railway volume / backups schedule, Google OAuth to Production, set `SECRET_KEY` and `ADMIN_PASSWORD`
 - [ ] Run `scripts/evaluate_matching.py` on real labeled requests and tune thresholds before switching auto-send to `On`
-- [ ] Browser walk-through of the new dashboard pages (templates were render-checked with stub data only; the project venv lacks `flask_wtf`)
-- Note: the project `venv` is missing `flask_wtf` and `flask_limiter` (run `pip install -r requirements.txt`), so `dashboard.py` was only syntax-checked, not imported.
+- [ ] Manual browser walk-through of the new dashboard pages (route-level smoke tests pass in `tests/test_dashboard_smoke.py`, but nobody has clicked through them)
+- Note: `flask-wtf` and `flask-limiter` were installed into the project venv this session so the dashboard tests can run.
 
 ## Open items / things to verify
 
