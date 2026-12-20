@@ -474,6 +474,12 @@
                     <i class="bi bi-journal-text"></i> Request Log
                 </a>
                 {% if session.get('user_role') == 'admin' %}
+                <a href="{{ url_for('dashboard.analytics_page') }}"
+                   class="nav-link {% if request.endpoint == 'dashboard.analytics_page' %}active{% endif %}">
+                    <i class="bi bi-graph-up"></i> Analytics
+                </a>
+                {% endif %}
+                {% if session.get('user_role') == 'admin' %}
                 <div style="margin: 0.75rem 1.25rem 0.25rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; color: #475569; text-transform: uppercase;">Admin</div>
                 <a href="{{ url_for('dashboard.upload') }}"
                    class="nav-link {% if request.endpoint in ['dashboard.upload', 'dashboard.upload_post'] %}active{% endif %}">

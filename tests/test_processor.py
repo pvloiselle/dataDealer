@@ -11,7 +11,12 @@ MSG = {"id": "m1", "thread_id": "t1", "sender": "Alice <alice@consultant.com>",
 @pytest.fixture
 def mocks(monkeypatch):
     calls = {"sent": [], "forwarded": []}
-    monkeypatch.setattr(rp.ai_parser, "parse_email_request", lambda s, b: make_parsed())
+    monkeypatch.setattr(rp.ai_parser, "parse_email_requests", lambda s, b: [make_parsed()])
+    monkeypatch.setattr(rp.file_manager, "search_candidates", lambda q, n=3: [
+        {"id": 1, "filename": "growth_q3.pdf", "fund_name": "Large Cap Growth",
+         "time_period": "Q3 2024", "score": 0.9},
+        {"id": 2, "filename": "growth_q2.pdf", "fund_name": "Large Cap Growth",
+         "time_period": "Q2 2024", "score": 0.8}])
     monkeypatch.setattr(rp.file_manager, "search_files", lambda q: (make_file(), 0.9))
     monkeypatch.setattr(rp.email_handler, "send_auto_response",
                         lambda **kw: calls["sent"].append(kw) or "sent-1")
@@ -131,3 +136,73 @@ def test_stale_clarification_expires_to_consultant(region_setup, mocks):
     assert rp.expire_stale_clarifications() == 1
     assert status_of() == "forwarded"
     assert len(mocks["forwarded"]) == 1
+
+
+# ── Phase 4 ──────────────────────────────────────────────────────────────────
+
+def test_forward_lists_other_candidates_but_not_the_match(mocks):
+    rp.process_email(MSG)
+    cands = mocks["forwarded"][0]["candidates"]
+    assert [c["filename"] for c in cands] == ["growth_q2.pdf"]
+    conn = get_db()
+    stored = conn.execute("SELECT candidates FROM requests WHERE id=1").fetchone()[0]
+    conn.close()
+    assert "growth_q2.pdf" in stored
+
+
+def test_multi_request_email_creates_one_row_each(mocks, monkeypatch):
+    second = make_parsed(fund_name="Small Cap Value", summary="Second doc")
+    monkeypatch.setattr(rp.ai_parser, "parse_email_requests",
+                        lambda s, b: [make_parsed(), second])
+    rp.process_email(MSG)
+    conn = get_db()
+    n = conn.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+    funds = [r[0] for r in conn.execute("SELECT parsed_fund FROM requests ORDER BY id")]
+    conn.close()
+    assert n == 2 and funds == ["Large Cap Growth", "Small Cap Value"]
+    assert len(mocks["forwarded"]) == 2
+
+
+def test_extra_requests_survive_a_region_clarification(region_setup, mocks, monkeypatch):
+    second = make_parsed(fund_name="Small Cap Value", summary="Second doc")
+    monkeypatch.setattr(rp.ai_parser, "parse_email_requests",
+                        lambda s, b: [make_parsed(), second])
+    rp.process_email(MSG)
+    conn = get_db()
+    assert conn.execute("SELECT COUNT(*) FROM requests").fetchone()[0] == 1   # held, one row
+    conn.close()
+    original = rp._find_pending_clarification_by_thread("t1")
+    rp.handle_clarification_reply(
+        {"sender": "alice@consultant.com", "body": "EMEA", "sender_verified": True}, original)
+    conn = get_db()
+    assert conn.execute("SELECT COUNT(*) FROM requests").fetchone()[0] == 2
+    conn.close()
+
+
+def test_approve_and_send_marks_reviewed(mocks, tmp_path):
+    f = tmp_path / "growth_q3.pdf"
+    f.write_bytes(b"%PDF-1.4")
+    conn = get_db()
+    conn.execute("INSERT INTO files (id,filename,file_path,firm_name,asset_class,region,fund_name,"
+                 "data_type,upload_date) VALUES (1,'growth_q3.pdf',?, 'Acme','Eq','US','Growth','r','2024-01-01')",
+                 (str(f),))
+    conn.commit(); conn.close()
+    rp.process_email(MSG)                                   # shadow mode -> forwarded
+    ok, msg = rp.send_file_for_request(1, 1, "bob@firm.com")
+    assert ok, msg
+    assert len(mocks["sent"]) == 1
+    assert status_of() == "reviewed"
+    ok, _ = rp.send_file_for_request(1, 1, "bob@firm.com")  # already reviewed
+    assert not ok
+
+
+def test_overdue_reminder_sent_once_per_day(mocks, monkeypatch):
+    rp.process_email(MSG)
+    conn = get_db()
+    conn.execute("UPDATE requests SET received_at='2020-01-01T00:00:00'")
+    conn.commit(); conn.close()
+    notes = []
+    monkeypatch.setattr(rp, "_notify_queue", lambda **kw: notes.append(kw))
+    assert rp.send_overdue_reminders(sla_hours=24) == 1
+    assert rp.send_overdue_reminders(sla_hours=24) == 0
+    assert notes[0]["to_email"] == "consultant@example.com"

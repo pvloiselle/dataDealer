@@ -356,7 +356,8 @@ def _sender_address(sender: str) -> str:
     return sender
 
 
-def forward_to_consultant(original_msg, parsed, matched_file, match_score, reason, to_email=None):
+def forward_to_consultant(original_msg, parsed, matched_file, match_score, reason, to_email=None,
+                          candidates=None):
     """
     Forward an uncertain or unapproved request to the human consultant email
     with full context so they can respond manually — no dashboard visit needed.
@@ -422,6 +423,13 @@ def forward_to_consultant(original_msg, parsed, matched_file, match_score, reaso
             sections.append(f"  Period:      {matched_file.get('time_period', '—')}")
         else:
             sections.append("BEST FILE MATCH: None found above the similarity threshold.")
+
+        if candidates:
+            sections.append(f"{'─' * 60}")
+            sections.append("OTHER POSSIBLE FILES:")
+            for c in candidates:
+                sections.append(f"  • {c.get('filename')} — {c.get('fund_name')}, "
+                                f"{c.get('time_period') or 'no period'} (score {c.get('score')})")
 
         sections.append(f"{'─' * 60}")
         sections.append("ORIGINAL EMAIL BODY:")

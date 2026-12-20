@@ -404,13 +404,37 @@ def add_permission():
         flash("Your email is required so ownership of this permission can be recorded.", "error")
         return redirect(url_for("dashboard.permissions_page"))
 
-    permissions.add_permission(email_address, firm_name, fund_name, vehicle, share_class, granted_by)
+    expires_at = request.form.get("expires_at", "").strip()
+    if expires_at:
+        try:
+            datetime.date.fromisoformat(expires_at)
+        except ValueError:
+            flash("Expiry date must be YYYY-MM-DD.", "error")
+            return redirect(url_for("dashboard.permissions_page"))
+    permissions.add_permission(email_address, firm_name, fund_name, vehicle, share_class,
+                               granted_by, expires_at)
     label = f"{firm_name} / {fund_name}" if firm_name else fund_name
     if vehicle:
         label += f" / {vehicle}"
     if share_class:
         label += f" / {share_class}"
     flash(f"Added permission: {email_address} → {label}", "success")
+    return redirect(url_for("dashboard.permissions_page"))
+
+
+@bp.route("/permissions/import", methods=["POST"])
+@require_admin
+def import_permissions():
+    """Bulk-add permissions from an uploaded CSV."""
+    upload = request.files.get("csv_file")
+    if not upload or not upload.filename.lower().endswith(".csv"):
+        flash("Please choose a .csv file.", "error")
+        return redirect(url_for("dashboard.permissions_page"))
+    text = upload.read().decode("utf-8-sig", errors="replace")
+    added, errors = permissions.import_permissions_csv(
+        text, session.get("user_email") or "csv-import")
+    flash(f"Imported {added} permission(s)." + (f" {len(errors)} row(s) skipped: " + " ".join(errors[:5]) if errors else ""),
+          "success" if added and not errors else "info")
     return redirect(url_for("dashboard.permissions_page"))
 
 
@@ -432,28 +456,49 @@ def remove_permission(perm_id):
 @bp.route("/log")
 @require_login
 def log():
-    """Show the full request log, scoped by role."""
-    conn  = get_db()
-    role  = session.get("user_role")
-    email = session.get("user_email")
+    """Request log: searchable, filterable and paginated, scoped by role."""
+    from modules import analytics
+    page_num = request.args.get("page", "1")
+    result = analytics.query_log(
+        session.get("user_role"), session.get("user_email"),
+        q=request.args.get("q", "").strip(),
+        status=request.args.get("status", "").strip(),
+        page=int(page_num) if page_num.isdigit() else 1,
+    )
+    return render_template("log.html", requests=result["rows"], total=result["total"],
+                           page=result["page"], pages=result["pages"],
+                           q=request.args.get("q", ""), status_filter=request.args.get("status", ""))
 
-    if role == "admin":
-        all_requests = conn.execute(
-            "SELECT r.*, f.filename as matched_filename "
-            "FROM requests r LEFT JOIN files f ON r.matched_file_id = f.id "
-            "ORDER BY r.received_at DESC"
-        ).fetchall()
-    else:
-        all_requests = conn.execute(
-            "SELECT r.*, f.filename as matched_filename "
-            "FROM requests r LEFT JOIN files f ON r.matched_file_id = f.id "
-            "WHERE r.assigned_to = ? "
-            "ORDER BY r.received_at DESC",
-            (email,)
-        ).fetchall()
 
-    conn.close()
-    return render_template("log.html", requests=all_requests)
+@bp.route("/log/export.csv")
+@require_login
+def log_export():
+    """Download the (filtered, role-scoped) log as CSV."""
+    from modules import analytics
+    from flask import Response
+    result = analytics.query_log(
+        session.get("user_role"), session.get("user_email"),
+        q=request.args.get("q", "").strip(), status=request.args.get("status", "").strip(),
+        per_page=100000,
+    )
+    return Response(analytics.log_to_csv(result["rows"]), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=datadealer_log.csv"})
+
+
+@bp.route("/analytics")
+@require_admin
+def analytics_page():
+    from modules import analytics
+    return render_template("analytics.html", stats=analytics.get_stats(config.SLA_HOURS))
+
+
+@bp.app_template_filter("fromjson")
+def fromjson_filter(value):
+    import json
+    try:
+        return json.loads(value) if value else []
+    except ValueError:
+        return []
 
 
 @bp.route("/log/<int:request_id>/preview")
@@ -534,6 +579,9 @@ def review():
 def mark_handled(request_id):
     """Mark a request as reviewed. CR members can only mark their own."""
     notes = request.form.get("notes", "").strip()
+    outcome = request.form.get("outcome", "").strip()
+    if outcome not in ("correct", "wrong_file", "wrong_person", "not_actionable"):
+        outcome = None
     conn  = get_db()
 
     if session.get("user_role") == "cr_member":
@@ -546,12 +594,34 @@ def mark_handled(request_id):
             return redirect(url_for("dashboard.review"))
 
     conn.execute(
-        "UPDATE requests SET status = 'reviewed', handled_at = ?, notes = ? WHERE id = ?",
-        (datetime.datetime.now().isoformat(), notes, request_id),
+        "UPDATE requests SET status = 'reviewed', handled_at = ?, notes = ?, "
+        "outcome = COALESCE(?, outcome) WHERE id = ?",
+        (datetime.datetime.now().isoformat(), notes, outcome, request_id),
     )
     conn.commit()
     conn.close()
     flash("Request marked as handled.", "success")
+    return redirect(url_for("dashboard.review"))
+
+
+@bp.route("/review/<int:request_id>/send", methods=["POST"])
+@require_login
+def send_file_action(request_id):
+    """A person approves sending a chosen file to the requester. CR members: own requests only."""
+    raw = request.form.get("file_id", "")
+    if not raw.isdigit():
+        flash("Choose a file to send.", "error")
+        return redirect(url_for("dashboard.review"))
+    if session.get("user_role") == "cr_member":
+        conn = get_db()
+        row = conn.execute("SELECT assigned_to FROM requests WHERE id = ?", (request_id,)).fetchone()
+        conn.close()
+        if not row or row["assigned_to"] != session.get("user_email"):
+            flash("You can only answer your own assigned requests.", "error")
+            return redirect(url_for("dashboard.review"))
+    from modules.request_processor import send_file_for_request
+    ok, message = send_file_for_request(request_id, int(raw), session.get("user_email") or "dev-mode")
+    flash(message, "success" if ok else "error")
     return redirect(url_for("dashboard.review"))
 
 

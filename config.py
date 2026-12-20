@@ -89,3 +89,6 @@ NOTIFICATION_EMAIL = os.getenv("NOTIFICATION_EMAIL", "")
 # when DATADEALER_ENV=production. In that case startup refuses to run with
 # insecure defaults (see app.py).
 IS_PRODUCTION = bool(os.getenv("RAILWAY_ENVIRONMENT")) or os.getenv("DATADEALER_ENV", "").lower() == "production"
+
+# Hours a forwarded request may stay open before the assignee gets a reminder email
+SLA_HOURS = int(os.getenv("SLA_HOURS", "24"))

@@ -15,7 +15,7 @@ from anthropic import Anthropic
 import config
 
 
-def parse_email_request(subject: str, body: str) -> dict | None:
+def parse_email_requests(subject: str, body: str) -> list:
     """
     Send an email's subject + body to Claude and extract structured request data.
 
@@ -166,7 +166,9 @@ def parse_email_request(subject: str, body: str) -> dict | None:
         f"<subject>{_neutralise(subject)}</subject>\n"
         f"<body>{_neutralise(body)}</body>\n"
         f"</email>\n\n"
-        "Extract the request details using the provided tool. "
+        "Extract the request details using the provided tool. If the email asks for several "
+        "distinct documents (different funds, data types or periods), call the tool once per "
+        "document, up to 5 calls. "
         "Remember: always include a year in the time_period field."
     )
 
@@ -180,20 +182,24 @@ def parse_email_request(subject: str, body: str) -> dict | None:
             messages=[{"role": "user", "content": prompt}],
         )
 
-        # Find the tool_use block in the response and return its input
-        for block in response.content:
-            if block.type == "tool_use":
-                parsed = block.input
-                print(f"[AI Parser] Extracted request: {parsed.get('summary', 'no summary')}")
-                print(f"[AI Parser] Confidence: {parsed.get('confidence', 'unknown')}")
-                return parsed
-
-        print("[AI Parser] Warning: Claude did not call the extraction tool.")
-        return None
+        # Every tool_use block is one requested document (Claude may call the tool several times)
+        results = [dict(block.input) for block in response.content if block.type == "tool_use"][:5]
+        for parsed in results:
+            print(f"[AI Parser] Extracted request: {parsed.get('summary', 'no summary')} "
+                  f"(confidence: {parsed.get('confidence', 'unknown')})")
+        if not results:
+            print("[AI Parser] Warning: Claude did not call the extraction tool.")
+        return results
 
     except Exception as e:
         print(f"[AI Parser] Error calling Claude API: {e}")
-        return None
+        return []
+
+
+def parse_email_request(subject: str, body: str) -> dict | None:
+    """Single-request convenience wrapper: the first extracted request, or None."""
+    results = parse_email_requests(subject, body)
+    return results[0] if results else None
 
 
 def _neutralise(text) -> str:

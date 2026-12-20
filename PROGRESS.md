@@ -62,7 +62,7 @@ Roles: `admin` (full access) and `cr_member` (only their assigned requests).
 - [x] README updated for multi-user auth
 - [x] Security hardening: CSRF, rate limiting, security headers, 8-hour session expiry, prompt-injection protection
 
-## In progress: audit remediation plan (approved 2026-12-20)
+## Audit remediation plan (approved 2026-12-20): all phases implemented
 
 Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe-0df4da253d46.md`. Order: Phase 0 -> 1+2 -> 3 -> 4. Priority is safety first.
 
@@ -78,10 +78,14 @@ Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe
 
 - [x] Phase 3: open-redirect fix (`modules/security.py`), secure session cookies, CSRF enforced on the strategy permission endpoints, local bind 127.0.0.1, cached Gmail client (no browser prompt in production), upload content sniffing, `embedding_model` stored per file with automatic re-embed, model IDs in `config.py`, `db_session()` helper, `schema_version`, `scripts/evaluate_matching.py`, `scripts/backup.py`, README/requirements corrected
 
-**Still to do:**
+- [x] Phase 4: top-3 candidates (stored, shown in review queue and forward email); Approve & Send; multi-request emails; auto-supersede on re-upload; permission expiry + CSV import; log search/pagination/CSV export (formula-injection safe); Analytics page; SLA overdue reminders; reviewer outcome feedback. Pipeline refactored so new emails, clarification resumes and extra requests all share `_route_parsed`.
+
+**Still to do (not done):**
 - [ ] `strategy_id`-based permissions (permissions still match fund names as text)
-- [ ] Phase 3 leftovers: structured `logging` instead of `print`, Railway volume/Postgres is a deployment step for the owner
-- [ ] Phase 4 as in the plan
+- [ ] Structured `logging` instead of `print`
+- [ ] Deployment steps for the owner: Railway volume / backups schedule, Google OAuth to Production, set `SECRET_KEY` and `ADMIN_PASSWORD`
+- [ ] Run `scripts/evaluate_matching.py` on real labeled requests and tune thresholds before switching auto-send to `On`
+- [ ] Browser walk-through of the new dashboard pages (templates were render-checked with stub data only; the project venv lacks `flask_wtf`)
 - Note: the project `venv` is missing `flask_wtf` and `flask_limiter` (run `pip install -r requirements.txt`), so `dashboard.py` was only syntax-checked, not imported.
 
 ## Open items / things to verify
@@ -103,6 +107,7 @@ Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe
 | Date | What was done |
 |---|---|
 | 2026-12-20 | Read the whole repo, created this `PROGRESS.md`. No code changes. |
+| 2026-12-20 | Phases 1-4 implemented and committed (see git log).
 | 2026-12-20 | Full audit + plan approved. Implemented Phase 0 and the core of Phase 1 (routing.py, auto-send mode, session-based granted_by, tests). |
 
 ---

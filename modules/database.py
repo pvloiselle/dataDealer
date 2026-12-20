@@ -10,7 +10,7 @@ import os
 import contextlib
 import config
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def get_db():
@@ -212,6 +212,7 @@ def init_db():
     _add_column_if_missing(conn, "permissions", "vehicle",     "TEXT", perm_cols)
     _add_column_if_missing(conn, "permissions", "share_class", "TEXT", perm_cols)
     _add_column_if_missing(conn, "permissions", "granted_by",  "TEXT", perm_cols)
+    _add_column_if_missing(conn, "permissions", "expires_at",  "TEXT", perm_cols)
 
     req_cols = [row[1] for row in conn.execute("PRAGMA table_info(requests)").fetchall()]
     _add_column_if_missing(conn, "requests", "parsed_firm",               "TEXT", req_cols)
@@ -220,7 +221,9 @@ def init_db():
 
     for col, typ in (("sender_verified", "INTEGER NOT NULL DEFAULT 0"),
                      ("parsed_share_class", "TEXT"), ("parsed_asset_class", "TEXT"),
-                     ("parsed_region", "TEXT"), ("clarification_sent_at", "TEXT")):
+                     ("parsed_region", "TEXT"), ("clarification_sent_at", "TEXT"),
+                     ("candidates", "TEXT"), ("outcome", "TEXT"),
+                     ("last_reminder_at", "TEXT"), ("extra_requests", "TEXT")):
         _add_column_if_missing(conn, "requests", col, typ, req_cols)
     conn.commit()
     for idx, tbl, cols in (("idx_requests_status", "requests", "status"),

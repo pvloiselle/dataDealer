@@ -137,6 +137,31 @@
                 <div class="col-md-5">
                     <div class="card border bg-light h-100">
                         <div class="card-body">
+                            {% if req.status in ('forwarded', 'flagged') %}
+                            {% set alts = req.candidates | fromjson %}
+                            {% if req.matched_file_id or alts %}
+                            <h6 class="fw-semibold mb-2">Send a File to the Requester</h6>
+                            <p class="text-muted small mb-2">
+                                You decide: pick the correct file and it is emailed to the sender, and this request is closed.
+                            </p>
+                            <form method="POST" action="{{ url_for('dashboard.send_file_action', request_id=req.id) }}"
+                                  onsubmit="return confirm('Email the selected file to the requester now?')">
+                                <select name="file_id" class="form-select form-select-sm mb-2" required>
+                                    {% if req.matched_file_id %}
+                                    <option value="{{ req.matched_file_id }}">Best match: {{ req.matched_filename }}</option>
+                                    {% endif %}
+                                    {% for c in alts %}
+                                    <option value="{{ c.id }}">{{ c.filename }} ({{ c.time_period or 'no period' }}, score {{ c.score }})</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="bi bi-send me-2"></i>Approve &amp; Send
+                                </button>
+                            </form>
+                            <hr class="my-3">
+                            {% endif %}
+                            {% endif %}
+
                             <h6 class="fw-semibold mb-3">Mark as Handled</h6>
                             <p class="text-muted small mb-3">
                                 After you've dealt with this request manually
@@ -154,6 +179,16 @@
                                     <textarea id="notes-{{ req.id }}" name="notes"
                                               class="form-control form-control-sm" rows="3"
                                               placeholder="e.g. Replied manually, sender not authorized, request unclear…"></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-medium">How did the match do? (helps tune auto-send)</label>
+                                    <select name="outcome" class="form-select form-select-sm">
+                                        <option value="">—</option>
+                                        <option value="correct">Suggested file was correct</option>
+                                        <option value="wrong_file">Suggested file was wrong</option>
+                                        <option value="wrong_person">Sender should not receive it</option>
+                                        <option value="not_actionable">Not a data request</option>
+                                    </select>
                                 </div>
                                 <button type="submit" class="btn btn-success w-100">
                                     <i class="bi bi-check-circle me-2"></i>Mark as Handled

@@ -15,6 +15,8 @@ but uncertain cases are now actively pushed to a human via email.
 """
 
 import datetime
+import json
+import os
 import config
 from modules.database import get_db
 from modules import email_handler, ai_parser, file_manager, permissions, routing
@@ -44,7 +46,9 @@ def process_email(msg: dict) -> None:
 
     # ── Step 2: Parse with Claude (before any region check, so the parsed
     #            request is stored and can be resumed after a clarification) ──
-    parsed = ai_parser.parse_email_request(subject, body)
+    parsed_list = ai_parser.parse_email_requests(subject, body)
+    parsed = parsed_list[0] if parsed_list else None
+    extras = parsed_list[1:]
 
     if not parsed:
         print("[Processor] Parsing failed — forwarding to consultant.")
@@ -63,6 +67,8 @@ def process_email(msg: dict) -> None:
         return
 
     _update_parsed_fields(request_id, parsed)
+    if extras:
+        _set_extra_requests(request_id, extras)
 
     # ── Step 3: CR region routing (if configured) ─────────────────────────────
     from modules import cr_routing as cr_mod
@@ -102,31 +108,69 @@ def process_email(msg: dict) -> None:
         load = member["outstanding_count"] if member else "N/A"
         print(f"[Processor] Sender region: '{region}', assigned to: {assigned_to} (outstanding: {load})")
 
-    firm_name    = parsed.get("firm_name")
-    fund_name    = parsed.get("fund_name")
-    vehicle      = parsed.get("vehicle")
-    share_class  = parsed.get("share_class")
-    parse_conf   = parsed.get("confidence", "low")
+    _route_parsed(request_id, msg, parsed, sender_email, sender_verified, assigned_to)
+
+    # Additional documents asked for in the same email each get their own request row
+    _process_extra_requests(request_id, msg, extras, sender_email, sender_verified, assigned_to)
+
+
+def _set_extra_requests(request_id, extras) -> None:
+    conn = get_db()
+    conn.execute("UPDATE requests SET extra_requests=? WHERE id=?", (json.dumps(extras), request_id))
+    conn.commit()
+    conn.close()
+
+
+def _process_extra_requests(parent_id, msg, extras, sender_email, sender_verified, assigned_to) -> None:
+    """Route each extra parsed request as its own logged request."""
+    for extra in extras or []:
+        rid = _create_request_record(msg.get("sender", ""), msg.get("subject", ""),
+                                     msg.get("body", ""), sender_verified)
+        _update_parsed_fields(rid, extra)
+        try:
+            _route_parsed(rid, msg, extra, sender_email, sender_verified, assigned_to)
+        except Exception as e:
+            print(f"[Processor] Error routing extra request {rid}: {e}")
+            _update_request(rid, status="forwarded", flag_reason=f"Unexpected processing error: {e}")
+    if extras:
+        conn = get_db()
+        conn.execute("UPDATE requests SET extra_requests=NULL WHERE id=?", (parent_id,))
+        conn.commit()
+        conn.close()
+
+
+def _alternatives(query, matched_file) -> list:
+    """Other plausible files (excluding the best match), for a human to choose from."""
+    try:
+        cands = file_manager.search_candidates(query, 4)
+    except Exception as e:
+        print(f"[Processor] Could not compute alternative candidates: {e}")
+        return []
+    skip = matched_file["id"] if matched_file else None
+    return [c for c in cands if c["id"] != skip][:3]
+
+
+def _route_parsed(request_id, msg, parsed, sender_email, sender_verified, assigned_to,
+                  reason_prefix="") -> None:
+    """
+    Steps shared by every path: search -> decide -> auto-send or forward.
+    `reason_prefix` is added to forward reasons (e.g. region info after a clarification).
+    """
+    thread_id = msg.get("thread_id", "")
     parse_summary = parsed.get("summary", "data request")
 
-    # ── Step 3: Search for a matching file ───────────────────────────────────
-    # (Search first so we know the file's access_level before checking permissions)
     query = ai_parser.build_search_query(parsed)
-    matched_file, score = file_manager.search_files(query)
+    matched_file, score = (file_manager.search_files(query) if query else (None, 0.0))
 
-    # ── Step 4: Decide route (permission is checked against the matched FILE) ──
     decision = routing.decide_route(sender_email, parsed, matched_file, score,
                                     sender_verified=sender_verified)
-    approved = decision["approved"]
-    is_confident = decision["action"] == "auto_send"
 
-    if is_confident:
-        # ── HIGH CONFIDENCE: send automatically ──────────────────────────────
-        print(f"[Processor] High confidence (score: {score:.3f}, parse: {parse_conf}) — auto-sending.")
+    if decision["action"] == "auto_send":
+        print(f"[Processor] All checks passed (score: {score:.3f}) — auto-sending.")
         sent_id = email_handler.send_auto_response(
             thread_id=thread_id,
             to_email=sender_email,
-            original_subject=subject,
+            original_subject=msg.get("subject", ""),
             attachment_path=matched_file["file_path"],
             parsed_summary=parse_summary,
             upload_date=(matched_file.get("upload_date") or "")[:10],
@@ -134,25 +178,31 @@ def process_email(msg: dict) -> None:
         if sent_id:
             _update_request(request_id, status="auto_sent",
                             matched_file_id=matched_file["id"], sent_id=sent_id)
-            print(f"[Processor] ✓ Auto-response sent.")
-        else:
-            # Send failed — fall back to forwarding
-            print("[Processor] Auto-send failed — falling back to forwarding consultant.")
-            _forward_uncertain(
-                request_id, msg, parsed, matched_file, score,
-                reason="Auto-send failed due to a Gmail API error. "
-                       "The sender is approved and a file was matched — please send manually.",
-                assigned_to=assigned_to,
-            )
+            _set_assignee(request_id, assigned_to)
+            print("[Processor] ✓ Auto-response sent.")
+            return
+        print("[Processor] Auto-send failed — falling back to forwarding.")
+        reason = (reason_prefix + "Auto-send failed (Gmail error or file too large to email). "
+                  "The sender is approved and a file was matched — please send manually.")
     else:
-        # ── UNCERTAIN: forward to consultant with context ─────────────────────
-        reason = _combine_reason(decision, parsed, matched_file, score)
-        print(f"[Processor] Uncertain — forwarding to consultant. Reason: {reason}")
-        _forward_uncertain(request_id, msg, parsed, matched_file, score, reason,
-                           assigned_to=assigned_to)
+        reason = reason_prefix + _combine_reason(decision, parsed, matched_file, score)
+        print(f"[Processor] Uncertain — forwarding. Reason: {reason}")
+
+    _forward_uncertain(request_id, msg, parsed, matched_file, score, reason,
+                       assigned_to=assigned_to,
+                       candidates=_alternatives(query, matched_file) if query else [])
 
 
-def _forward_uncertain(request_id, msg, parsed, matched_file, score, reason, assigned_to=None):
+def _set_assignee(request_id, assigned_to) -> None:
+    if assigned_to:
+        conn = get_db()
+        conn.execute("UPDATE requests SET assigned_to=? WHERE id=?", (assigned_to, request_id))
+        conn.commit()
+        conn.close()
+
+
+def _forward_uncertain(request_id, msg, parsed, matched_file, score, reason,
+                       assigned_to=None, candidates=None):
     """Forward an uncertain request to the consultant and update the DB record."""
     to_email = assigned_to or config.CONSULTANT_EMAIL
     sent_id = email_handler.forward_to_consultant(
@@ -162,12 +212,14 @@ def _forward_uncertain(request_id, msg, parsed, matched_file, score, reason, ass
         match_score=score,
         reason=reason,
         to_email=to_email,
+        candidates=candidates or [],
     )
     conn = get_db()
     conn.execute(
         """
         UPDATE requests SET
-            status=?, matched_file_id=?, draft_id=?, flag_reason=?, handled_at=?, assigned_to=?
+            status=?, matched_file_id=?, draft_id=?, flag_reason=?, handled_at=?, assigned_to=?,
+            candidates=?
         WHERE id=?
         """,
         (
@@ -177,6 +229,7 @@ def _forward_uncertain(request_id, msg, parsed, matched_file, score, reason, ass
             reason,
             None,
             assigned_to,
+            json.dumps(candidates or []),
             request_id,
         ),
     )
@@ -291,8 +344,9 @@ def poll_and_process_inbox() -> int:
 
     try:
         expire_stale_clarifications()
+        send_overdue_reminders()
     except Exception as e:
-        print(f"[Scheduler] Error expiring stale clarifications: {e}")
+        print(f"[Scheduler] Error in follow-up jobs: {e}")
 
     if not unread:
         print("[Scheduler] No new emails.")
@@ -552,69 +606,24 @@ def handle_clarification_reply(msg: dict, original_request: dict) -> None:
     load = member["outstanding_count"] if member else "N/A"
     print(f"[Processor] Region '{region}' confirmed for {sender_email}, assigned to: {assigned_to} (outstanding: {load})")
 
-    # Resume the original request from the fields stored when it first arrived
+    # Resume the original request from the fields stored when it first arrived.
+    # Both the original email and the reply must have come from a verified sender.
     original_parsed = _parsed_from_row(original_request)
-    query = build_search_query(original_parsed)
-    matched_file, score = (file_manager.search_files(query) if query
-                           else (None, 0.0))
-
-    # Both the original email and the reply must have come from a verified sender
     verified = bool(original_request.get("sender_verified")) and bool(msg.get("sender_verified", False))
-    decision = routing.decide_route(sender_email, original_parsed, matched_file, score,
-                                    sender_verified=verified)
-
     original_msg = {
         "sender": original_request["sender_email"],
         "subject": original_request["subject"],
         "body": original_request["body"],
         "thread_id": original_request.get("clarification_thread_id", ""),
     }
+    _set_assignee(original_request["id"], assigned_to)
+    _route_parsed(original_request["id"], original_msg, original_parsed, sender_email,
+                  verified, assigned_to, reason_prefix=f"Region identified as '{region}'. ")
 
-    if decision["action"] == "auto_send":
-        sent_id = email_handler.send_auto_response(
-            thread_id=original_msg["thread_id"],
-            to_email=sender_email,
-            original_subject=original_msg["subject"],
-            attachment_path=matched_file["file_path"],
-            parsed_summary=original_parsed.get("summary") or "data request",
-            upload_date=(matched_file.get("upload_date") or "")[:10],
-        )
-        if sent_id:
-            conn = get_db()
-            conn.execute(
-                """UPDATE requests SET status='auto_sent', assigned_to=?, matched_file_id=?,
-                   draft_id=?, flag_reason=NULL, handled_at=? WHERE id=?""",
-                (assigned_to, matched_file["id"], sent_id,
-                 datetime.datetime.now().isoformat(), original_request["id"])
-            )
-            conn.commit()
-            conn.close()
-            print("[Processor] Clarification reply processed — file auto-sent.")
-            return
-
-    reason = f"Region identified as '{region}'. " + _combine_reason(
-        decision, original_parsed, matched_file, score)
-    sent_id = email_handler.forward_to_consultant(
-        original_msg=original_msg,
-        parsed=original_parsed,
-        matched_file=matched_file,
-        match_score=score,
-        reason=reason,
-        to_email=assigned_to or config.CONSULTANT_EMAIL,
-    )
-
-    conn = get_db()
-    conn.execute(
-        """UPDATE requests SET status='forwarded', assigned_to=?, matched_file_id=?,
-           flag_reason=?, draft_id=? WHERE id=?""",
-        (assigned_to,
-         matched_file["id"] if matched_file else None,
-         reason, sent_id,
-         original_request["id"])
-    )
-    conn.commit()
-    conn.close()
-    print(f"[Processor] Clarification reply processed — original request re-routed to {assigned_to or config.CONSULTANT_EMAIL}.")
+    extras = json.loads(original_request.get("extra_requests") or "[]")
+    _process_extra_requests(original_request["id"], original_msg, extras, sender_email,
+                            verified, assigned_to)
+    print(f"[Processor] Clarification reply processed for request {original_request['id']}.")
 
 
 def expire_stale_clarifications(max_age_days: int = 3) -> int:
@@ -743,3 +752,78 @@ def reprocess_request(request_id: int) -> str:
                     f"Reason: {reason}")
         else:
             return f"Re-process: no file match found above threshold. Reason: {reason}"
+
+
+# ── Human actions and follow-up ────────────────────────────────────────────────
+
+def send_file_for_request(request_id: int, file_id: int, actor_email: str) -> tuple[bool, str]:
+    """
+    A person approves sending a specific file for a forwarded request.
+    Sends it to the original sender and marks the request reviewed.
+    """
+    conn = get_db()
+    row = conn.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
+    frow = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    conn.close()
+    if not row:
+        return False, "Request not found."
+    if not frow:
+        return False, "File not found."
+    if row["status"] not in ("forwarded", "flagged"):
+        return False, "Only forwarded or flagged requests can be answered this way."
+    file = dict(frow)
+    if not os.path.exists(file["file_path"]):
+        return False, "The file is missing from disk."
+
+    sent_id = email_handler.send_auto_response(
+        thread_id="",
+        to_email=_extract_email_address(row["sender_email"]),
+        original_subject=row["subject"] or "",
+        attachment_path=file["file_path"],
+        parsed_summary=row["parse_summary"] or "data request",
+        upload_date=(file.get("upload_date") or "")[:10],
+    )
+    if not sent_id:
+        return False, "Sending failed (Gmail error or file too large to email)."
+
+    conn = get_db()
+    conn.execute(
+        "UPDATE requests SET status='reviewed', matched_file_id=?, handled_at=?, "
+        "notes=COALESCE(notes,'') || ?, outcome=COALESCE(outcome,'correct') WHERE id=?",
+        (file_id, datetime.datetime.now().isoformat(),
+         f" Sent '{file['filename']}' via dashboard by {actor_email}.", request_id),
+    )
+    conn.commit()
+    conn.close()
+    return True, f"Sent '{file['filename']}' to {_extract_email_address(row['sender_email'])}."
+
+
+def send_overdue_reminders(sla_hours: int = None) -> int:
+    """
+    Email each assignee about forwarded requests still open past the SLA.
+    At most one reminder per request per 24 hours. Returns reminders sent.
+    """
+    sla_hours = sla_hours or config.SLA_HOURS
+    now = datetime.datetime.now()
+    due = (now - datetime.timedelta(hours=sla_hours)).isoformat()
+    again = (now - datetime.timedelta(hours=24)).isoformat()
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT * FROM requests WHERE status IN ('forwarded','flagged') AND received_at < ? "
+        "AND (last_reminder_at IS NULL OR last_reminder_at < ?)", (due, again)
+    ).fetchall()
+    conn.close()
+    sent = 0
+    for r in rows:
+        to = r["assigned_to"] or config.CONSULTANT_EMAIL
+        if not to:
+            continue
+        _notify_queue(to_email=to, sender_email=r["sender_email"], subject=r["subject"] or "",
+                      parse_summary=r["parse_summary"], status=f"OVERDUE (> {sla_hours}h)",
+                      request_id=r["id"])
+        conn = get_db()
+        conn.execute("UPDATE requests SET last_reminder_at=? WHERE id=?", (now.isoformat(), r["id"]))
+        conn.commit()
+        conn.close()
+        sent += 1
+    return sent

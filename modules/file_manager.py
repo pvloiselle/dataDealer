@@ -295,6 +295,20 @@ def save_file(file, firm_name: str, asset_class: str, region: str, fund_name: st
     conn.commit()
     file_id = cursor.lastrowid
 
+    if not supersede_file_id:
+        # Same strategy, vehicle, share class, data type and period = a corrected re-upload
+        twin = conn.execute(
+            """SELECT id FROM files WHERE id != ? AND superseded_by IS NULL
+               AND LOWER(firm_name)=LOWER(?) AND LOWER(fund_name)=LOWER(?)
+               AND LOWER(COALESCE(vehicle,''))=LOWER(?) AND LOWER(COALESCE(share_class,''))=LOWER(?)
+               AND LOWER(data_type)=LOWER(?) AND LOWER(COALESCE(time_period,''))=LOWER(?)
+               ORDER BY id DESC LIMIT 1""",
+            (file_id, firm_name, fund_name, vehicle or "", share_class or "",
+             data_type, time_period or ""),
+        ).fetchone()
+        if twin:
+            supersede_file_id = twin["id"]
+
     if supersede_file_id:
         conn.execute(
             "UPDATE files SET superseded_by = ? WHERE id = ?",
@@ -311,9 +325,9 @@ def save_file(file, firm_name: str, asset_class: str, region: str, fund_name: st
 
 # ── Semantic Search ───────────────────────────────────────────────────────────
 
-def search_files(query_text: str) -> tuple[dict | None, float]:
+def _score_files(query_text: str) -> list:
     """
-    Find the best-matching file for a given text query using semantic similarity.
+    Score every current (non-superseded) file against a text query.
 
     How it works:
       1. Convert the query to an embedding vector
@@ -326,8 +340,7 @@ def search_files(query_text: str) -> tuple[dict | None, float]:
                     (e.g. "Flagship Fund LP monthly returns Q3 2024")
 
     Returns:
-        A tuple of (matched_file_row, similarity_score).
-        matched_file_row is None if no file scored above the threshold.
+        A list of (file_dict, similarity) pairs, best first (empty if there are no files).
     """
     query_embedding = generate_embedding(query_text)
 
@@ -348,29 +361,42 @@ def search_files(query_text: str) -> tuple[dict | None, float]:
     conn.close()
 
     if not files:
-        print("[Files] No files in database to search.")
-        return None, 0.0
+        return []
 
-    best_match = None
-    best_score = -1.0
-
+    scored = []
     for file in files:
         if not file["embedding"]:
             continue  # Skip files without embeddings (shouldn't happen normally)
-        file_embedding = json.loads(file["embedding"])
-        score = cosine_similarity(query_embedding, file_embedding)
-        print(f"[Files] '{file['filename']}' similarity score: {score:.3f}")
-        if score > best_score:
-            best_score = score
-            best_match = file
+        scored.append((file, cosine_similarity(query_embedding, json.loads(file["embedding"]))))
+    scored.sort(key=lambda fs: fs[1], reverse=True)
+    return scored
 
+
+def search_files(query_text: str) -> tuple[dict | None, float]:
+    """Best match for a query: (file_dict, score), or (None, best_score) below the threshold."""
+    scored = _score_files(query_text)
+    if not scored:
+        print("[Files] No files in database to search.")
+        return None, 0.0
+    best, best_score = scored[0]
+    for f, sc in scored:
+        print(f"[Files] '{f['filename']}' similarity score: {sc:.3f}")
     if best_score >= config.SIMILARITY_THRESHOLD:
-        print(f"[Files] Best match: '{best_match['filename']}' (score: {best_score:.3f})")
-        return dict(best_match), best_score
-    else:
-        print(f"[Files] No match above threshold {config.SIMILARITY_THRESHOLD}. "
-              f"Best score was: {best_score:.3f}")
-        return None, best_score
+        print(f"[Files] Best match: '{best['filename']}' (score: {best_score:.3f})")
+        return dict(best), best_score
+    print(f"[Files] No match above threshold {config.SIMILARITY_THRESHOLD}. "
+          f"Best score was: {best_score:.3f}")
+    return None, best_score
+
+
+def search_candidates(query_text: str, n: int = 3) -> list:
+    """Top-n files above the similarity threshold as [{id, filename, score, ...}] for human review."""
+    out = []
+    for f, sc in _score_files(query_text)[:n]:
+        if sc >= config.SIMILARITY_THRESHOLD:
+            out.append({"id": f["id"], "filename": f["filename"], "fund_name": f["fund_name"],
+                        "time_period": f["time_period"], "score": round(sc, 3)})
+    return out
 
 
 def get_all_files() -> list:

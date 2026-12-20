@@ -141,6 +141,7 @@ Copy `.env.example` to `.env` and fill in these values:
 | `NOTIFICATION_EMAIL` | No | If set, receives a brief email whenever a request enters `pending_clarification`, and an alert after 3 consecutive Gmail polling failures |
 | `EMBEDDING_MODEL` | No | Local embedding model (default `all-mpnet-base-v2`). Changing it re-embeds existing files automatically on the next search |
 | `CLAUDE_PARSER_MODEL` / `CLAUDE_METADATA_MODEL` | No | Claude models for email parsing and upload metadata suggestions |
+| `SLA_HOURS` | No | Hours before an open forwarded request triggers a reminder (default `24`) |
 | `DATADEALER_ENV` | No | Set to `production` on a server (Railway sets `RAILWAY_ENVIRONMENT` automatically). The app then refuses to start without `SECRET_KEY` and `ADMIN_PASSWORD`, and uses secure cookies |
 
 ### Cloud Deployment (Railway etc.)
@@ -161,6 +162,19 @@ DataDealer will write these to the expected paths on startup if the files don't 
 
 ---
 
+## Reviewer Workflow Features
+
+- **Approve & Send** (Review Queue): pick the best match or one of the other suggested files and email it to the requester in one click.
+- **Other possible files**: forwards and the review queue list the next-best candidates with scores.
+- **Several documents in one email** become one logged request each.
+- **Match feedback**: when marking a request handled, record whether the suggestion was right; the Analytics page summarises this.
+- **Overdue reminders**: assignees get an email when a forwarded request stays open past `SLA_HOURS` (default 24), at most once a day.
+- **Request Log**: search, status filter, pagination and CSV export.
+- **Permissions**: optional expiry date, domain grants (`@firm.com`) and CSV bulk import.
+- **Re-uploads** of the same strategy/vehicle/share class/data type/period automatically supersede the older file.
+
+---
+
 ## Dashboard Pages
 
 | Page | Who can access | What it does |
@@ -171,6 +185,7 @@ DataDealer will write these to the expected paths on startup if the files don't 
 | **Request Log** | All logged-in users | Admins see full audit trail. CR members see only their assigned requests |
 | **Upload Files** | Admin only | Upload new files, set metadata (firm, fund, vehicle, data type, access level), supersede old versions |
 | **Permissions** | Admin only | Approve specific consultants to receive auto-responses for specific funds/vehicles/share classes |
+| **Analytics** | Admin only | Request volume, auto-send rate, median time to resolve, overdue count, reviewer feedback |
 | **Config** | Admin only | Configure CR regions, assign team members, view known sender profiles and current load counts |
 | **Users** | Admin only | Create accounts, reset passwords, deactivate/reactivate users |
 | **Change Password** | All logged-in users | Self-service password change |

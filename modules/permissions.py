@@ -47,9 +47,11 @@ def is_approved(sender_email: str, fund_name: str | None, firm_name: str | None 
           AND (firm_name    = '' OR firm_name    IS NULL OR LOWER(firm_name)    = LOWER(COALESCE(?, '')))
           AND (vehicle      = '' OR vehicle      IS NULL OR LOWER(vehicle)      = LOWER(COALESCE(?, '')))
           AND (share_class  = '' OR share_class  IS NULL OR LOWER(share_class)  = LOWER(COALESCE(?, '')))
+          AND (expires_at IS NULL OR expires_at = '' OR expires_at >= ?)
         LIMIT 1
         """,
-        (sender_email, domain_grant, fund_name.lower(), firm_name or "", vehicle or "", share_class or ""),
+        (sender_email, domain_grant, fund_name.lower(), firm_name or "", vehicle or "", share_class or "",
+         datetime.date.today().isoformat()),
     ).fetchone()
 
     conn.close()
@@ -60,7 +62,7 @@ def is_approved(sender_email: str, fund_name: str | None, firm_name: str | None 
 
 def add_permission(email_address: str, firm_name: str = "", fund_name: str = "",
                    vehicle: str = "", share_class: str = "",
-                   granted_by: str = "") -> dict:
+                   granted_by: str = "", expires_at: str = "") -> dict:
     """
     Add an approved email address for a fund, optionally scoped to a vehicle and share class.
     If the permission already exists, returns the existing record instead.
@@ -89,11 +91,12 @@ def add_permission(email_address: str, firm_name: str = "", fund_name: str = "",
 
     cursor = conn.execute(
         """
-        INSERT INTO permissions (email_address, firm_name, fund_name, vehicle, share_class, added_date, granted_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO permissions (email_address, firm_name, fund_name, vehicle, share_class,
+                                 added_date, granted_by, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (email_address, firm_name or "", fund_name, vehicle or "", share_class or "",
-         datetime.datetime.now().isoformat(), granted_by),
+         datetime.datetime.now().isoformat(), granted_by, expires_at or ""),
     )
     conn.commit()
     new_id = cursor.lastrowid
@@ -173,3 +176,36 @@ def get_funds_for_email(email_address: str) -> list[str]:
     ).fetchall()
     conn.close()
     return [r["fund_name"] for r in rows]
+
+
+def import_permissions_csv(text: str, granted_by: str) -> tuple[int, list[str]]:
+    """
+    Bulk-add permissions from CSV text with the header:
+        email,firm,fund,vehicle,share_class,expires_at
+    (only email and fund are required; expires_at is YYYY-MM-DD).
+    Returns (number_added_or_existing, list_of_error_messages).
+    """
+    import csv
+    import io
+    added, errors = 0, []
+    reader = csv.DictReader(io.StringIO(text))
+    for line_no, row in enumerate(reader, start=2):
+        row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        email, fund = row.get("email", ""), row.get("fund", "")
+        if not email or not fund:
+            errors.append(f"Line {line_no}: email and fund are required.")
+            continue
+        if not (("@" in email) and (email.startswith("@") or "." in email.split("@")[-1])):
+            errors.append(f"Line {line_no}: '{email}' is not a valid email or @domain.")
+            continue
+        expires = row.get("expires_at", "")
+        if expires:
+            try:
+                datetime.date.fromisoformat(expires)
+            except ValueError:
+                errors.append(f"Line {line_no}: expires_at '{expires}' must be YYYY-MM-DD.")
+                continue
+        add_permission(email, row.get("firm", ""), fund, row.get("vehicle", ""),
+                       row.get("share_class", ""), granted_by, expires)
+        added += 1
+    return added, errors
