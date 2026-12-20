@@ -173,6 +173,15 @@ def init_db():
         )
     """)
 
+    # ── Table 9: settings ────────────────────────────────────────────────────────
+    # Simple key/value store for runtime switches (e.g. auto_send_mode).
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS settings (
+            key   TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+    """)
+
     conn.commit()
 
     # ── Migrations: add new columns to existing databases without losing data ──
@@ -213,6 +222,30 @@ def init_db():
 
     conn.close()
     print("[DB] Database initialized successfully.")
+
+
+def get_setting(key: str, default: str = "") -> str:
+    """Read a runtime setting from the settings table (falls back to default)."""
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    finally:
+        conn.close()
+    return row["value"] if row else default
+
+
+def set_setting(key: str, value: str) -> None:
+    """Create or update a runtime setting."""
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def seed_admin_from_env():

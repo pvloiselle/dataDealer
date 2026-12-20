@@ -17,7 +17,7 @@ but uncertain cases are now actively pushed to a human via email.
 import datetime
 import config
 from modules.database import get_db
-from modules import email_handler, ai_parser, file_manager, permissions
+from modules import email_handler, ai_parser, file_manager, permissions, routing
 
 
 def process_email(msg: dict) -> None:
@@ -112,26 +112,10 @@ def process_email(msg: dict) -> None:
     query = ai_parser.build_search_query(parsed)
     matched_file, score = file_manager.search_files(query)
 
-    # ── Step 4: Check permissions (only required for restricted files) ────────
-    file_is_public = (
-        matched_file is not None
-        and matched_file.get("access_level") == "public"
-    )
-
-    if file_is_public:
-        # Public files skip the permission check entirely
-        approved = True
-        print(f"[Processor] File is public — permission check skipped.")
-    else:
-        approved = permissions.is_approved(sender_email, fund_name, firm_name, vehicle, share_class)
-
-    # ── Step 5: Determine confidence and route accordingly ───────────────────
-    is_confident = (
-        approved
-        and matched_file is not None
-        and score >= config.HIGH_CONFIDENCE_THRESHOLD
-        and parse_conf == "high"
-    )
+    # ── Step 4: Decide route (permission is checked against the matched FILE) ──
+    decision = routing.decide_route(sender_email, parsed, matched_file, score)
+    approved = decision["approved"]
+    is_confident = decision["action"] == "auto_send"
 
     if is_confident:
         # ── HIGH CONFIDENCE: send automatically ──────────────────────────────
@@ -159,9 +143,7 @@ def process_email(msg: dict) -> None:
             )
     else:
         # ── UNCERTAIN: forward to consultant with context ─────────────────────
-        reason = _build_uncertainty_reason(
-            approved, parsed, matched_file, score, parse_conf, fund_name, vehicle, share_class
-        )
+        reason = _combine_reason(decision, parsed, matched_file, score)
         print(f"[Processor] Uncertain — forwarding to consultant. Reason: {reason}")
         _forward_uncertain(request_id, msg, parsed, matched_file, score, reason,
                            assigned_to=assigned_to)
@@ -197,6 +179,23 @@ def _forward_uncertain(request_id, msg, parsed, matched_file, score, reason, ass
     )
     conn.commit()
     conn.close()
+
+
+def _combine_reason(decision, parsed, matched_file, score) -> str:
+    """Forward-email reason: mode note + the classic explanation + any hard blockers."""
+    parsed = parsed or {}
+    base = _build_uncertainty_reason(
+        decision["approved"], parsed, matched_file, score,
+        parsed.get("confidence", "low"), parsed.get("fund_name"),
+        parsed.get("vehicle"), parsed.get("share_class"),
+    )
+    extras = [b for b in decision["blockers"] if b not in base]
+    text = routing.mode_note(decision)
+    if base != "Request did not meet auto-fulfillment criteria.":
+        text += base
+    if extras:
+        text += " Checks that failed: " + " ".join(extras)
+    return text.strip() or base
 
 
 def _build_uncertainty_reason(approved, parsed, matched_file, score,
@@ -493,19 +492,8 @@ def handle_clarification_reply(msg: dict, original_request: dict) -> None:
     query = build_search_query(original_parsed)
     matched_file, score = file_manager.search_files(query)
 
-    # Check permissions
-    file_is_public = matched_file is not None and matched_file.get("access_level") == "public"
-    if file_is_public:
-        approved = True
-    else:
-        from modules import permissions
-        approved = permissions.is_approved(
-            sender_email,
-            original_parsed.get("fund_name"),
-            original_parsed.get("firm_name"),
-            original_parsed.get("vehicle"),
-            None,
-        )
+    # Check permissions against the matched file
+    approved = routing.check_approval(sender_email, matched_file)
 
     reason = f"Region identified as '{region}'. " + _build_uncertainty_reason(
         approved, original_parsed, matched_file, score,
@@ -608,18 +596,9 @@ def reprocess_request(request_id: int) -> str:
     parse_conf  = parsed.get("confidence", "low")
     parse_summary = parsed.get("summary", "data request")
 
-    file_is_public = matched_file is not None and matched_file.get("access_level") == "public"
-    if file_is_public:
-        approved = True
-    else:
-        approved = permissions.is_approved(sender_email, fund_name, firm_name, vehicle, share_class)
-
-    is_confident = (
-        approved
-        and matched_file is not None
-        and score >= config.HIGH_CONFIDENCE_THRESHOLD
-        and parse_conf == "high"
-    )
+    decision = routing.decide_route(sender_email, parsed, matched_file, score)
+    approved = decision["approved"]
+    is_confident = decision["action"] == "auto_send"
 
     if is_confident:
         # Auto-send the file
@@ -646,9 +625,7 @@ def reprocess_request(request_id: int) -> str:
             return "Re-process: file matched but auto-send failed. Check Gmail API."
     else:
         # Update match info but don't re-send a forwarding email
-        reason = _build_uncertainty_reason(
-            approved, parsed, matched_file, score, parse_conf, fund_name, vehicle, share_class
-        )
+        reason = _combine_reason(decision, parsed, matched_file, score)
         conn = get_db()
         conn.execute(
             "UPDATE requests SET matched_file_id=?, flag_reason=? WHERE id=?",

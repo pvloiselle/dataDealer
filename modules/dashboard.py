@@ -393,7 +393,9 @@ def add_permission():
     fund_name     = request.form.get("fund_name", "").strip()
     vehicle       = request.form.get("vehicle", "").strip()
     share_class   = request.form.get("share_class", "").strip()
-    granted_by    = request.form.get("granted_by", "").strip()
+    # Ownership comes from the logged-in session; the form value is only a
+    # fallback for dev mode when login is disabled.
+    granted_by    = session.get("user_email") or request.form.get("granted_by", "").strip()
 
     if not email_address or not fund_name:
         flash("Email address and fund name are required.", "error")
@@ -685,7 +687,7 @@ def strategies_add_permission():
     fund       = (data.get("fund") or "").strip()
     vehicle    = (data.get("vehicle") or "").strip()
     share_cls  = (data.get("share_class") or "").strip()
-    granted_by = (data.get("granted_by") or "").strip()
+    granted_by = session.get("user_email") or (data.get("granted_by") or "").strip()
 
     if not email or not fund:
         return jsonify({"error": "Email and fund are required."}), 400
@@ -723,8 +725,25 @@ def config_page():
         r["region_name"]: cr_routing.get_member_load_counts(r["region_name"])
         for r in regions
     }
+    from modules import routing
     return render_template("config.html", regions=regions, assignments=assignments,
-                           sender_profiles=sender_profiles, load_counts=load_counts)
+                           sender_profiles=sender_profiles, load_counts=load_counts,
+                           auto_send_mode=routing.get_auto_send_mode())
+
+
+@bp.route("/config/auto-send-mode", methods=["POST"])
+@require_admin
+def config_set_auto_send_mode():
+    """Set the auto-send mode: off / shadow / on."""
+    from modules import routing
+    from modules.database import set_setting
+    mode = request.form.get("mode", "").strip()
+    if mode not in routing.AUTO_SEND_MODES:
+        flash("Invalid auto-send mode.", "error")
+    else:
+        set_setting("auto_send_mode", mode)
+        flash(f"Auto-send mode set to '{mode}'.", "success")
+    return redirect(url_for("dashboard.config_page"))
 
 
 @bp.route("/config/regions/add", methods=["POST"])

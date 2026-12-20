@@ -62,9 +62,21 @@ Roles: `admin` (full access) and `cr_member` (only their assigned requests).
 - [x] README updated for multi-user auth
 - [x] Security hardening: CSRF, rate limiting, security headers, 8-hour session expiry, prompt-injection protection
 
-## In progress
+## In progress: audit remediation plan (approved 2026-12-20)
 
-- Nothing recorded. Working tree was clean at the start of this session (branch `master`).
+Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe-0df4da253d46.md`. Order: Phase 0 -> 1+2 -> 3 -> 4. Priority is safety first.
+
+**Done so far (uncommitted):**
+- [x] Phase 0: `tests/` (22 pytest tests, temp DB, mocked Gmail/Claude); `requirements-dev.txt`
+- [x] Phase 0: `settings` table + `get_setting/set_setting`; auto-send mode `off/shadow/on`, **default shadow** (nothing auto-sends until an admin sets it to `on` on the Config page)
+- [x] Phase 1: new `modules/routing.py` with `decide_route()`; used by `process_email` and `reprocess_request`. Permission is now checked against the matched FILE; fund, data type, share class, period and staleness mismatches block auto-send
+- [x] Phase 1: `granted_by` comes from the logged-in session (client value only a fallback when login is disabled)
+
+**Still to do:**
+- [ ] Phase 1: sender authentication (SPF/DKIM from `Authentication-Results`; `decide_route` already accepts `sender_verified`), `strategy_id` permissions + domain grants, fail-closed startup (held: local `.env` has no `ADMIN_PASSWORD`/`ADMIN_EMAIL`, so it would stop the local app from starting)
+- [ ] Phase 2: clarification flow (parse before region check, store all parsed fields, auto-send after reply), Reply-To on forwards, auto-reply/loop filters, no silent loss, attachment size cap, escape `</email>`
+- [ ] Phase 3 and 4 as in the plan
+- Note: the project `venv` is missing `flask_wtf` and `flask_limiter` (run `pip install -r requirements.txt`), so `dashboard.py` was only syntax-checked, not imported.
 
 ## Open items / things to verify
 
@@ -85,6 +97,7 @@ Roles: `admin` (full access) and `cr_member` (only their assigned requests).
 | Date | What was done |
 |---|---|
 | 2026-12-20 | Read the whole repo, created this `PROGRESS.md`. No code changes. |
+| 2026-12-20 | Full audit + plan approved. Implemented Phase 0 and the core of Phase 1 (routing.py, auto-send mode, session-based granted_by, tests). |
 
 ---
 

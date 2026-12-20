@@ -7,6 +7,29 @@
     <p class="text-muted mb-0">Configure CR team regions, assignments, and view known sender profiles.</p>
 </div>
 
+<!-- ── Auto-send mode ── -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-send-check me-2"></i>Auto-send mode</h6>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small">
+            <strong>Off</strong>: every request is forwarded to a person.
+            <strong>Shadow</strong> (default): every request is forwarded, but the email notes when it would have been auto-sent. Use this to test safely.
+            <strong>On</strong>: requests that pass every safety check are sent to the consultant automatically.
+        </p>
+        <form method="POST" action="{{ url_for('dashboard.config_set_auto_send_mode') }}" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="mode" class="form-select form-select-sm" style="max-width:200px">
+                {% for m in ['off', 'shadow', 'on'] %}
+                <option value="{{ m }}" {% if m == auto_send_mode %}selected{% endif %}>{{ m|capitalize }}</option>
+                {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-primary" type="submit">Save</button>
+        </form>
+    </div>
+</div>
+
 <!-- ── Section 1: CR Regions ── -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white border-bottom">
