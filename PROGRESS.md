@@ -62,6 +62,12 @@ Roles: `admin` (full access) and `cr_member` (only their assigned requests).
 - [x] README updated for multi-user auth
 - [x] Security hardening: CSRF, rate limiting, security headers, 8-hour session expiry, prompt-injection protection
 
+## Feature: quarterly consultant outreach (2026-12-20, uncommitted until requested)
+
+- [x] `modules/outreach.py`, tables `consultants` + `touchpoints` (schema v5), routes under `/outreach`, pages `outreach.html` + `outreach_detail.html`, nav link, 18 tests (`tests/test_outreach.py`)
+- Assumptions made (no spec given): per-consultant owner on the CR team, 90-day default cadence, calendar-quarter progress, invitation is a `mailto:` draft only (nothing is ever sent)
+- Ideas not built: emailed weekly digest of overdue consultants, CSV export of touchpoints, linking touchpoints to the consultant's firm for group meetings
+
 ## Audit remediation plan (approved 2026-12-20): all phases implemented
 
 Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe-0df4da253d46.md`. Order: Phase 0 -> 1+2 -> 3 -> 4. Priority is safety first.
@@ -107,6 +113,7 @@ Plan file: `~/.claude/plans/replicated-juggling-brook-of-6ad03fa7-5848-40af-8afe
 | Date | What was done |
 |---|---|
 | 2026-12-20 | Read the whole repo, created this `PROGRESS.md`. No code changes. |
+| 2026-12-20 | Added the Outreach feature (see above); pushed phases 0-4 to GitHub. |
 | 2026-12-20 | Phases 1-4 implemented and committed (see git log).
 | 2026-12-20 | Full audit + plan approved. Implemented Phase 0 and the core of Phase 1 (routing.py, auto-send mode, session-based granted_by, tests). |
 

@@ -646,6 +646,155 @@ def reprocess_request(request_id):
     return redirect(url_for("dashboard.review"))
 
 
+# ── Consultant Outreach ────────────────────────────────────────────────────────
+
+def _outreach_user():
+    """(is_admin, email). With login disabled (dev mode) everyone is treated as admin."""
+    is_admin = session.get("user_role") == "admin" or not config.ADMIN_PASSWORD
+    return is_admin, (session.get("user_email") or "").lower()
+
+
+def _outreach_owner_choices():
+    conn = get_db()
+    rows = conn.execute("SELECT email, name FROM users WHERE is_active = 1 ORDER BY name").fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def _get_accessible_consultant(consultant_id):
+    from modules import outreach
+    is_admin, email = _outreach_user()
+    consultant = outreach.get_consultant(consultant_id)
+    if not outreach.can_access(consultant, is_admin, email):
+        return None
+    return consultant
+
+
+@bp.route("/outreach")
+@require_login
+def outreach_page():
+    from modules import outreach
+    is_admin, email = _outreach_user()
+    status = request.args.get("status", "").strip()
+    q      = request.args.get("q", "").strip()
+    owner  = request.args.get("owner", "").strip()
+    everyone = outreach.list_consultants(is_admin, email, owner=owner)
+    shown = outreach.list_consultants(is_admin, email, status=status, q=q, owner=owner)
+    return render_template(
+        "outreach.html", consultants=shown, progress=outreach.quarter_progress(everyone),
+        is_admin=is_admin, owners=_outreach_owner_choices() if is_admin else [],
+        kinds=outreach.TOUCHPOINT_KINDS, today=datetime.date.today().isoformat(),
+        status_filter=status, q=q, owner_filter=owner,
+    )
+
+
+@bp.route("/outreach/add", methods=["POST"])
+@require_login
+def outreach_add():
+    from modules import outreach
+    is_admin, email = _outreach_user()
+    owner = request.form.get("owner_email", "").strip() if is_admin else email
+    cid, message = outreach.add_consultant(
+        request.form.get("email", ""), request.form.get("name", ""), request.form.get("firm", ""),
+        request.form.get("region", ""), owner or email, request.form.get("cadence_days", "90") or "90",
+        request.form.get("notes", ""))
+    flash(message, "success" if cid else "error")
+    return redirect(url_for("dashboard.outreach_page"))
+
+
+@bp.route("/outreach/import", methods=["POST"])
+@require_admin
+def outreach_import():
+    from modules import outreach
+    owner = request.form.get("owner_email", "").strip()
+    added = outreach.import_from_requests(owner)
+    flash(f"Added {added} consultant(s) from past requests." if added
+          else "No new senders found in the request history.", "success" if added else "info")
+    return redirect(url_for("dashboard.outreach_page"))
+
+
+@bp.route("/outreach/<int:consultant_id>")
+@require_login
+def outreach_detail(consultant_id):
+    from modules import outreach
+    consultant = _get_accessible_consultant(consultant_id)
+    if not consultant:
+        flash("Consultant not found.", "error")
+        return redirect(url_for("dashboard.outreach_page"))
+    is_admin, email = _outreach_user()
+    touches = outreach.get_touchpoints(consultant_id)
+    recent = outreach.recent_requests(consultant["email"])
+    status = outreach.compute_status(touches[0]["occurred_on"] if touches else None,
+                                     consultant["cadence_days"])
+    return render_template(
+        "outreach_detail.html", c=consultant, touches=touches, recent=recent, st=status,
+        draft=outreach.draft_invite(consultant, recent, session.get("user_name") or ""),
+        kinds=outreach.TOUCHPOINT_KINDS, today=datetime.date.today().isoformat(),
+        is_admin=is_admin, owners=_outreach_owner_choices() if is_admin else [],
+    )
+
+
+@bp.route("/outreach/<int:consultant_id>/touchpoint", methods=["POST"])
+@require_login
+def outreach_log_touchpoint(consultant_id):
+    from modules import outreach
+    if not _get_accessible_consultant(consultant_id):
+        flash("Consultant not found.", "error")
+        return redirect(url_for("dashboard.outreach_page"))
+    ok, message = outreach.log_touchpoint(
+        consultant_id, request.form.get("kind", ""), request.form.get("occurred_on", ""),
+        request.form.get("notes", ""), session.get("user_email") or "")
+    flash("Logged — nice work." if ok else message, "success" if ok else "error")
+    return redirect(request.form.get("_back") if (request.form.get("_back") or "").startswith("/outreach")
+                    else url_for("dashboard.outreach_detail", consultant_id=consultant_id))
+
+
+@bp.route("/outreach/<int:consultant_id>/edit", methods=["POST"])
+@require_login
+def outreach_edit(consultant_id):
+    from modules import outreach
+    if not _get_accessible_consultant(consultant_id):
+        flash("Consultant not found.", "error")
+        return redirect(url_for("dashboard.outreach_page"))
+    is_admin, _ = _outreach_user()
+    fields = {k: request.form.get(k, "").strip() for k in ("name", "firm", "region", "notes")}
+    try:
+        fields["cadence_days"] = int(request.form.get("cadence_days", "90"))
+    except ValueError:
+        flash("Cadence must be a number of days.", "error")
+        return redirect(url_for("dashboard.outreach_detail", consultant_id=consultant_id))
+    if is_admin and "owner_email" in request.form:
+        fields["owner_email"] = request.form.get("owner_email", "")
+    ok = outreach.update_consultant(consultant_id, **fields)
+    flash("Saved." if ok else "Could not save (cadence must be 7–730 days).", "success" if ok else "error")
+    return redirect(url_for("dashboard.outreach_detail", consultant_id=consultant_id))
+
+
+@bp.route("/outreach/<int:consultant_id>/archive", methods=["POST"])
+@require_login
+def outreach_archive(consultant_id):
+    from modules import outreach
+    if _get_accessible_consultant(consultant_id):
+        outreach.update_consultant(consultant_id, is_active=0)
+        flash("Removed from the outreach list (history is kept).", "success")
+    return redirect(url_for("dashboard.outreach_page"))
+
+
+@bp.route("/outreach/<int:consultant_id>/touchpoints/<int:touch_id>/delete", methods=["POST"])
+@require_login
+def outreach_delete_touchpoint(consultant_id, touch_id):
+    from modules import outreach
+    if _get_accessible_consultant(consultant_id):
+        conn = get_db()
+        owned = conn.execute("SELECT 1 FROM touchpoints WHERE id=? AND consultant_id=?",
+                             (touch_id, consultant_id)).fetchone()
+        conn.close()
+        if owned:
+            outreach.delete_touchpoint(touch_id)
+            flash("Entry deleted.", "success")
+    return redirect(url_for("dashboard.outreach_detail", consultant_id=consultant_id))
+
+
 # ── Strategy Browser ───────────────────────────────────────────────────────────
 
 @bp.route("/strategies")

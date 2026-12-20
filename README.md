@@ -175,11 +175,24 @@ DataDealer will write these to the expected paths on startup if the files don't 
 
 ---
 
+## Consultant Outreach
+
+A relationship tracker for the consultant-relations team (the **Outreach** page):
+
+- Each consultant has an **owner** on the CR team and a **cadence** (default every 90 days).
+- Log every coffee, meeting, call or event with notes. Status is worked out for you: **never met**, **overdue**, **due soon** (within 14 days) or **on track**, most urgent first.
+- A quarter progress bar shows how many of your consultants you have contacted this calendar quarter.
+- Each consultant's page shows their meeting history, what they have recently asked DataDealer for (good conversation material), and a **draft invitation** that opens in your own email app. DataDealer never sends it for you.
+- Admins can import everyone who has ever emailed DataDealer in one click. CR members only see and edit the consultants they own.
+
+---
+
 ## Dashboard Pages
 
 | Page | Who can access | What it does |
 |---|---|---|
 | **Dashboard** | All logged-in users | Admins see system-wide stats (total requests, auto-sent, forwarded, files indexed, stale files). CR members see their own queue stats (assigned, needs attention, resolved) |
+| **Outreach** | All logged-in users | Quarterly consultant outreach: who is due, log meetings, draft invitations (CR members see only their own consultants) |
 | **Strategies** | All logged-in users | Browse all strategies ever uploaded in a collapsible hierarchy; manage permissions per fund |
 | **Review Queue** | All logged-in users | Admins see all forwarded/flagged requests and can filter by assignee. CR members see only their own assigned requests |
 | **Request Log** | All logged-in users | Admins see full audit trail. CR members see only their assigned requests |
@@ -204,6 +217,8 @@ DataDealer will write these to the expected paths on startup if the files don't 
 | `cr_assignments` | CR team members assigned to each region |
 | `sender_profiles` | Known sender → region mappings (saved after region clarification) |
 | `users` | Dashboard user accounts (email, hashed password, role, active status) |
+| `consultants` | Outreach contacts (owner, cadence, notes) |
+| `touchpoints` | Logged meetings/calls with consultants |
 | `settings` | Runtime switches such as `auto_send_mode` and `schema_version` |
 
 ---

@@ -473,6 +473,10 @@
                    class="nav-link {% if request.endpoint == 'dashboard.log' %}active{% endif %}">
                     <i class="bi bi-journal-text"></i> Request Log
                 </a>
+                <a href="{{ url_for('dashboard.outreach_page') }}"
+                   class="nav-link {% if request.endpoint and request.endpoint.startswith('dashboard.outreach') %}active{% endif %}">
+                    <i class="bi bi-people"></i> Outreach
+                </a>
                 {% if session.get('user_role') == 'admin' %}
                 <a href="{{ url_for('dashboard.analytics_page') }}"
                    class="nav-link {% if request.endpoint == 'dashboard.analytics_page' %}active{% endif %}">

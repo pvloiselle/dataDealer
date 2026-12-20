@@ -10,7 +10,7 @@ import os
 import contextlib
 import config
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def get_db():
@@ -194,6 +194,37 @@ def init_db():
             value TEXT NOT NULL
         )
     """)
+
+    # ── Table 10: consultants (outreach contacts) ────────────────────────────────
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS consultants (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            email         TEXT NOT NULL UNIQUE,
+            name          TEXT NOT NULL DEFAULT '',
+            firm          TEXT NOT NULL DEFAULT '',
+            region        TEXT NOT NULL DEFAULT '',
+            owner_email   TEXT NOT NULL DEFAULT '',   -- CR team member responsible for the relationship
+            cadence_days  INTEGER NOT NULL DEFAULT 90, -- how often to reach out
+            notes         TEXT NOT NULL DEFAULT '',
+            is_active     INTEGER NOT NULL DEFAULT 1,
+            created_date  TEXT NOT NULL
+        )
+    """)
+
+    # ── Table 11: touchpoints (every meeting / call / coffee logged) ─────────────
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS touchpoints (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            consultant_id INTEGER NOT NULL,
+            kind          TEXT NOT NULL,
+            occurred_on   TEXT NOT NULL,              -- YYYY-MM-DD
+            notes         TEXT NOT NULL DEFAULT '',
+            logged_by     TEXT NOT NULL DEFAULT '',
+            created_date  TEXT NOT NULL,
+            FOREIGN KEY (consultant_id) REFERENCES consultants(id)
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_touch_consultant ON touchpoints(consultant_id, occurred_on)")
 
     conn.commit()
 

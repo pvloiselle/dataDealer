@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name or c.email }} — Outreach{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('dashboard.outreach_page') }}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> All consultants</a>
+    <h1 class="mt-1">{{ c.name or c.email }}</h1>
+    <p class="text-muted mb-0">{{ c.firm or 'No firm set' }}{% if c.region %} · {{ c.region }}{% endif %} · {{ c.email }}</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                {% if st.status == 'never' %}<span class="badge text-bg-secondary fs-6">Never met</span>
+                {% elif st.status == 'overdue' %}<span class="badge text-bg-danger fs-6">Overdue by {{ -st.days_until_due }} days</span>
+                {% elif st.status == 'due_soon' %}<span class="badge text-bg-warning fs-6">Due in {{ st.days_until_due }} days</span>
+                {% else %}<span class="badge text-bg-success fs-6">On track</span>{% endif %}
+                <span class="text-muted small">Every {{ c.cadence_days }} days{% if st.due_date %} · next due {{ st.due_date }}{% endif %}</span>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">Log a meeting</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('dashboard.outreach_log_touchpoint', consultant_id=c.id) }}" class="row g-2">
+                    <div class="col-md-4"><select name="kind" class="form-select" required>
+                        {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+                    <div class="col-md-4"><input type="date" name="occurred_on" value="{{ today }}" max="{{ today }}" class="form-control" required></div>
+                    <div class="col-12"><textarea name="notes" rows="2" class="form-control" placeholder="Notes: what you talked about, follow-ups, personal details worth remembering"></textarea></div>
+                    <div class="col-12"><button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1"></i>Save</button></div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">History</div>
+            {% if touches %}
+            <ul class="list-group list-group-flush">
+                {% for t in touches %}
+                <li class="list-group-item d-flex justify-content-between align-items-start">
+                    <div>
+                        <strong>{{ kinds.get(t.kind, t.kind) }}</strong> <span class="text-muted">· {{ t.occurred_on }}{% if t.logged_by %} · {{ t.logged_by }}{% endif %}</span>
+                        {% if t.notes %}<div class="small mt-1" style="white-space: pre-wrap;">{{ t.notes }}</div>{% endif %}
+                    </div>
+                    <form method="POST" action="{{ url_for('dashboard.outreach_delete_touchpoint', consultant_id=c.id, touch_id=t.id) }}"
+                          onsubmit="return confirm('Delete this entry?')">
+                        <button class="btn btn-sm btn-link text-danger" type="submit" title="Delete"><i class="bi bi-trash"></i></button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}<div class="card-body text-muted">Nothing logged yet.</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-envelope me-2"></i>Invite them</div>
+            <div class="card-body">
+                <p class="text-muted small">A draft you can edit. This opens in your own email app. DataDealer never sends it for you.</p>
+                <pre class="small bg-light p-2 rounded" style="white-space: pre-wrap;">{{ draft.body }}</pre>
+                <a class="btn btn-primary w-100" href="{{ draft.mailto }}"><i class="bi bi-envelope-open me-1"></i>Open draft in email</a>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">What they've asked us for lately</div>
+            {% if recent %}
+            <ul class="list-group list-group-flush small">
+                {% for r in recent %}<li class="list-group-item">{{ r.parse_summary or r.parsed_fund or 'Request' }}<div class="text-muted">{{ r.received_at[:10] }}</div></li>{% endfor %}
+            </ul>
+            {% else %}<div class="card-body text-muted small">No requests from this email address yet.</div>{% endif %}
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">Details</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('dashboard.outreach_edit', consultant_id=c.id) }}">
+                    <div class="mb-2"><label class="form-label small mb-1">Name</label><input type="text" name="name" value="{{ c.name }}" class="form-control form-control-sm"></div>
+                    <div class="mb-2"><label class="form-label small mb-1">Firm</label><input type="text" name="firm" value="{{ c.firm }}" class="form-control form-control-sm"></div>
+                    <div class="mb-2"><label class="form-label small mb-1">Region</label><input type="text" name="region" value="{{ c.region }}" class="form-control form-control-sm"></div>
+                    {% if is_admin %}
+                    <div class="mb-2"><label class="form-label small mb-1">Owner</label><select name="owner_email" class="form-select form-select-sm">
+                        <option value="">Unassigned</option>
+                        {% for o in owners %}<option value="{{ o.email }}" {% if o.email == c.owner_email %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></div>
+                    {% endif %}
+                    <div class="mb-2"><label class="form-label small mb-1">Reach out every (days)</label><input type="number" name="cadence_days" value="{{ c.cadence_days }}" min="7" max="730" class="form-control form-control-sm"></div>
+                    <div class="mb-3"><label class="form-label small mb-1">Notes</label><textarea name="notes" rows="3" class="form-control form-control-sm">{{ c.notes }}</textarea></div>
+                    <button class="btn btn-sm btn-primary" type="submit">Save</button>
+                </form>
+                <form method="POST" action="{{ url_for('dashboard.outreach_archive', consultant_id=c.id) }}" class="mt-3"
+                      onsubmit="return confirm('Remove from the outreach list? Meeting history is kept.')">
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Remove from outreach list</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

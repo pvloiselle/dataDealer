@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Outreach — DataDealer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-people me-2"></i>Consultant Outreach</h1>
+    <p class="text-muted mb-0">Keep a regular rhythm with the consultants you work with. Log each coffee, meeting or call, and see who is due for a catch-up.</p>
+</div>
+
+<!-- Quarter progress -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <h6 class="fw-semibold mb-0">{{ progress.label }}: {{ progress.done }} of {{ progress.total }} consultants contacted</h6>
+            <span class="text-muted small">{{ progress.days_left }} day{{ '' if progress.days_left == 1 else 's' }} left in the quarter</span>
+        </div>
+        <div class="progress mb-3" style="height: 10px;" role="progressbar" aria-label="Quarter progress"
+             aria-valuenow="{{ progress.percent }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-success" style="width: {{ progress.percent }}%"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 small">
+            <a class="badge text-bg-danger text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='overdue', owner=owner_filter) }}">{{ progress.counts.overdue }} overdue</a>
+            <a class="badge text-bg-secondary text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='never', owner=owner_filter) }}">{{ progress.counts.never }} never met</a>
+            <a class="badge text-bg-warning text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='due_soon', owner=owner_filter) }}">{{ progress.counts.due_soon }} due soon</a>
+            <a class="badge text-bg-success text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='ok', owner=owner_filter) }}">{{ progress.counts.ok }} on track</a>
+            {% if status_filter or q %}<a class="badge text-bg-light text-decoration-none border" href="{{ url_for('dashboard.outreach_page', owner=owner_filter) }}">Clear filters</a>{% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <form method="GET" class="d-flex flex-wrap gap-2 mb-3">
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width:240px" placeholder="Search name, email, firm…">
+            <select name="status" class="form-select form-select-sm" style="max-width:160px">
+                <option value="">All statuses</option>
+                {% for key, label in [('never','Never met'),('overdue','Overdue'),('due_soon','Due soon'),('ok','On track')] %}
+                <option value="{{ key }}" {% if key == status_filter %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% if is_admin %}
+            <select name="owner" class="form-select form-select-sm" style="max-width:200px">
+                <option value="">Everyone's consultants</option>
+                {% for o in owners %}<option value="{{ o.email }}" {% if o.email == owner_filter %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+            </select>
+            {% endif %}
+            <button class="btn btn-sm btn-primary" type="submit">Filter</button>
+        </form>
+
+        <div class="card border-0 shadow-sm">
+            {% if consultants %}
+            <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr>
+                    <th class="ps-3">Consultant</th><th>Last met</th><th>Next due</th><th>Status</th><th class="text-end pe-3">Log</th>
+                </tr></thead>
+                <tbody>
+                {% for c in consultants %}
+                <tr>
+                    <td class="ps-3">
+                        <a href="{{ url_for('dashboard.outreach_detail', consultant_id=c.id) }}" class="fw-semibold text-decoration-none">{{ c.name or c.email }}</a>
+                        <div class="text-muted">{{ c.firm or '—' }}{% if c.region %} · {{ c.region }}{% endif %}</div>
+                    </td>
+                    <td>{{ c.last_touch or '—' }}{% if c.days_since_last is not none %}<div class="text-muted">{{ c.days_since_last }} days ago</div>{% endif %}</td>
+                    <td>{{ c.due_date or '—' }}</td>
+                    <td>
+                        {% if c.status == 'never' %}<span class="badge text-bg-secondary">Never met</span>
+                        {% elif c.status == 'overdue' %}<span class="badge text-bg-danger">Overdue {{ -c.days_until_due }}d</span>
+                        {% elif c.status == 'due_soon' %}<span class="badge text-bg-warning">Due in {{ c.days_until_due }}d</span>
+                        {% else %}<span class="badge text-bg-success">On track</span>{% endif %}
+                        {% if c.contacted_this_quarter %}<i class="bi bi-check-circle-fill text-success ms-1" title="Contacted this quarter"></i>{% endif %}
+                    </td>
+                    <td class="text-end pe-3">
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#log-{{ c.id }}">Log meeting</button>
+                    </td>
+                </tr>
+                <tr class="collapse" id="log-{{ c.id }}"><td colspan="5" class="bg-light ps-3">
+                    <form method="POST" action="{{ url_for('dashboard.outreach_log_touchpoint', consultant_id=c.id) }}" class="row g-2 py-2">
+                        <input type="hidden" name="_back" value="/outreach">
+                        <div class="col-md-3"><select name="kind" class="form-select form-select-sm" required>
+                            {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+                        <div class="col-md-3"><input type="date" name="occurred_on" value="{{ today }}" max="{{ today }}" class="form-control form-control-sm" required></div>
+                        <div class="col-md-4"><input type="text" name="notes" class="form-control form-control-sm" placeholder="What did you talk about? (optional)"></div>
+                        <div class="col-md-2"><button class="btn btn-sm btn-success w-100" type="submit">Save</button></div>
+                    </form>
+                </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-people fs-1 d-block mb-2 opacity-25"></i>
+                {% if status_filter or q %}No consultants match these filters.{% else %}No consultants yet. Add one, or{% if is_admin %} import everyone who has emailed DataDealer{% else %} ask an admin to import past senders{% endif %}.{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-person-plus me-2"></i>Add a consultant</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('dashboard.outreach_add') }}">
+                    <div class="mb-2"><input type="email" name="email" class="form-control form-control-sm" placeholder="Email *" required></div>
+                    <div class="mb-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Name"></div>
+                    <div class="mb-2"><input type="text" name="firm" class="form-control form-control-sm" placeholder="Consulting firm"></div>
+                    <div class="mb-2"><input type="text" name="region" class="form-control form-control-sm" placeholder="Region"></div>
+                    {% if is_admin %}
+                    <div class="mb-2"><select name="owner_email" class="form-select form-select-sm">
+                        <option value="">Owner: unassigned</option>
+                        {% for o in owners %}<option value="{{ o.email }}">Owner: {{ o.name }}</option>{% endfor %}</select></div>
+                    {% endif %}
+                    <div class="mb-3"><label class="form-label small mb-1">Reach out every (days)</label>
+                        <input type="number" name="cadence_days" value="90" min="7" max="730" class="form-control form-control-sm"></div>
+                    <button class="btn btn-sm btn-primary w-100" type="submit">Add</button>
+                </form>
+            </div>
+        </div>
+        {% if is_admin %}
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-semibold"><i class="bi bi-inbox me-2"></i>Start from your inbox</h6>
+                <p class="text-muted small">Adds everyone who has ever emailed DataDealer (with their region when known).</p>
+                <form method="POST" action="{{ url_for('dashboard.outreach_import') }}">
+                    <select name="owner_email" class="form-select form-select-sm mb-2">
+                        <option value="">Owner: unassigned</option>
+                        {% for o in owners %}<option value="{{ o.email }}">Owner: {{ o.name }}</option>{% endfor %}</select>
+                    <button class="btn btn-sm btn-outline-primary w-100" type="submit">Import from request history</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
