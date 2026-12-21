@@ -66,7 +66,7 @@ Roles: `admin` (full access) and `cr_member` (only their assigned requests).
 
 - [x] `DEMO.md` runbook; `scripts/demo_init.py`, `seed_demo.py` (fictional data via the real upload/embedding code), `preflight.py`, `reauthorize_gmail.py`, `run_demo.sh` (gunicorn, production mode, separate demo DB; seed refuses any DB outside `demo/`)
 - [x] Found and fixed while building: ranking could not tell Q2 from Q3 (`file_manager._rerank` + `routing.agreement_score` now break near-ties on exact period/vehicle/share class/data type); `SESSION_COOKIE_SECURE` override for http localhost; embedding model pre-loaded at production startup
-- **Open (needs the owner):** Gmail token is dead (`invalid_grant`): run `scripts/reauthorize_gmail.py` and publish the OAuth consent screen to Production; `CONSULTANT_EMAIL` was missing from `.env` (forwards would silently fail); real addresses for `demo_init.py`
+- **Open (needs the owner):** Gmail token is dead (`invalid_grant`): run `scripts/reauthorize_gmail.py` (re-run before every demo: Testing-mode tokens expire in 7 days; owner chose not to publish the app because it needs a privacy policy); `CONSULTANT_EMAIL` was missing from `.env` (forwards would silently fail); real addresses for `demo_init.py`
 - Threshold note: demo uses `HIGH_CONFIDENCE_THRESHOLD=0.74`; correct requests scored 0.75-0.85 on demo data. Must be re-validated on real data before a real pilot.
 
 ## Feature: quarterly consultant outreach (2026-12-20, uncommitted until requested)

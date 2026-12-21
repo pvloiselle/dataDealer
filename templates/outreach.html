@@ -2,36 +2,100 @@
 {% block title %}Outreach — DataDealer{% endblock %}
 
 {% block content %}
+{% set cnt = progress.counts %}
+{% set cnt_sum = (cnt.overdue or 0) + (cnt.never or 0) + (cnt.due_soon or 0) + (cnt.ok or 0) %}
+{% set pct = progress.percent or 0 %}
+<style>
+.ot-hero{display:grid;grid-template-columns:auto 1fr;gap:32px;align-items:center;padding:28px 32px;background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.04));margin-bottom:24px}
+.ot-ring{--p:0;width:132px;height:132px;border-radius:50%;background:conic-gradient(var(--dd-accent,#14a597) calc(var(--p)*1%),var(--dd-neutral-bg,#f1f3f6) 0);display:grid;place-items:center;flex:none}
+.ot-ring-in{width:100px;height:100px;border-radius:50%;background:var(--dd-surface,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px var(--dd-border,#e6e8ec)}
+.ot-ring-in b{font-size:26px;font-weight:600;letter-spacing:-.02em;color:var(--dd-ink,#0f172a);font-variant-numeric:tabular-nums;line-height:1}
+.ot-ring-in span{font-size:11px;color:var(--dd-muted,#64748b);margin-top:4px;letter-spacing:.04em}
+.ot-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600}
+.ot-big{font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--dd-ink,#0f172a);font-variant-numeric:tabular-nums;line-height:1.15;margin:4px 0 2px}
+.ot-big small{font-size:15px;font-weight:500;color:var(--dd-muted,#64748b);letter-spacing:0}
+.ot-sub{color:var(--dd-muted,#64748b);font-size:13px}
+.ot-seg{display:flex;gap:3px;height:8px;margin:18px 0 14px;border-radius:999px;overflow:hidden;background:var(--dd-neutral-bg,#f1f3f6)}
+.ot-seg i{display:block;height:100%;min-width:0;transition:width .18s ease}
+.ot-seg .s-overdue{background:var(--dd-danger,#b42318)}
+.ot-seg .s-never{background:var(--dd-faint,#94a3b8)}
+.ot-seg .s-due{background:#d97706}
+.ot-seg .s-ok{background:var(--dd-accent,#14a597)}
+.ot-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ot-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:500;text-decoration:none;border:1px solid var(--dd-border,#e6e8ec);background:var(--dd-surface,#fff);color:var(--dd-ink-2,#334155);transition:border-color .15s,box-shadow .15s,background .15s}
+.ot-chip:hover{border-color:var(--dd-border-strong,#cfd4dc);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.06));color:var(--dd-ink,#0f172a)}
+.ot-chip:focus-visible{outline:2px solid var(--dd-accent,#14a597);outline-offset:2px}
+.ot-chip b{font-variant-numeric:tabular-nums;font-weight:600;color:var(--dd-ink,#0f172a)}
+.ot-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.ot-dot.s-overdue{background:var(--dd-danger,#b42318)}.ot-dot.s-never{background:var(--dd-faint,#94a3b8)}.ot-dot.s-due{background:#d97706}.ot-dot.s-ok{background:var(--dd-accent,#14a597)}
+.ot-clear{border-style:dashed;color:var(--dd-muted,#64748b)}
+.ot-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.ot-filters .form-control,.ot-filters .form-select{border-radius:10px;border-color:var(--dd-border,#e6e8ec);font-size:13px}
+.ot-panel{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));overflow:hidden}
+.ot-table{margin:0;font-size:13.5px}
+.ot-table thead th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600;background:var(--dd-bg,#f6f7f9);border-bottom:1px solid var(--dd-border,#e6e8ec);padding:11px 12px;white-space:nowrap}
+.ot-table td{padding:14px 12px;border-color:var(--dd-border,#e6e8ec);vertical-align:middle;font-variant-numeric:tabular-nums}
+.ot-table tbody tr:hover>td{background:var(--dd-accent-50,#effaf8)}
+.ot-table tr.collapse td,.ot-table tr.collapse:hover>td{background:var(--dd-bg,#f6f7f9)}
+.ot-name{font-weight:600;color:var(--dd-ink,#0f172a);text-decoration:none;letter-spacing:-.01em}
+.ot-name:hover{color:var(--dd-accent-700,#0c6f66)}
+.ot-meta{color:var(--dd-muted,#64748b);font-size:12.5px}
+.ot-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.ot-pill.never{background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)}
+.ot-pill.overdue{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
+.ot-pill.due_soon{background:var(--dd-warn-bg,#fff7e6);color:var(--dd-warn,#b45309)}
+.ot-pill.ok{background:var(--dd-success-bg,#ecfdf3);color:var(--dd-success,#15803d)}
+.ot-check{color:var(--dd-accent,#14a597);margin-left:6px}
+.ot-btn{border-radius:10px;font-size:12.5px;font-weight:500;padding:5px 12px;border:1px solid var(--dd-border-strong,#cfd4dc);background:var(--dd-surface,#fff);color:var(--dd-ink-2,#334155);transition:all .15s}
+.ot-btn:hover{border-color:var(--dd-accent,#14a597);color:var(--dd-accent-700,#0c6f66);background:var(--dd-accent-50,#effaf8)}
+.ot-btn:focus-visible{outline:2px solid var(--dd-accent,#14a597);outline-offset:2px}
+.ot-side-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));padding:20px;margin-bottom:16px}
+.ot-side-card h2{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--dd-ink,#0f172a);margin:0 0 14px}
+.ot-side-card .form-control,.ot-side-card .form-select{border-radius:10px;border-color:var(--dd-border,#e6e8ec)}
+.ot-side-card .form-label{font-size:12px;color:var(--dd-muted,#64748b);font-weight:500}
+.ot-empty{text-align:center;padding:56px 24px;color:var(--dd-muted,#64748b)}
+.ot-empty .ic{width:48px;height:48px;border-radius:14px;background:var(--dd-accent-50,#effaf8);color:var(--dd-accent-600,#0f8a7e);display:inline-grid;place-items:center;font-size:22px;margin-bottom:12px}
+@media (max-width:640px){.ot-hero{grid-template-columns:1fr;padding:22px}}
+@media (prefers-reduced-motion:reduce){.ot-seg i,.ot-chip,.ot-btn{transition:none}}
+</style>
+
 <div class="page-header">
-    <h1><i class="bi bi-people me-2"></i>Consultant Outreach</h1>
+    <h1>Consultant Outreach</h1>
     <p class="text-muted mb-0">Keep a regular rhythm with the consultants you work with. Log each coffee, meeting or call, and see who is due for a catch-up.</p>
 </div>
 
 <!-- Quarter progress -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-baseline mb-2">
-            <h6 class="fw-semibold mb-0">{{ progress.label }}: {{ progress.done }} of {{ progress.total }} consultants contacted</h6>
-            <span class="text-muted small">{{ progress.days_left }} day{{ '' if progress.days_left == 1 else 's' }} left in the quarter</span>
+<section class="ot-hero" aria-label="Quarter progress">
+    <div class="ot-ring" style="--p: {{ pct }}" role="progressbar" aria-label="Quarter progress"
+         aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="ot-ring-in"><b>{{ pct }}%</b><span>contacted</span></div>
+    </div>
+    <div>
+        <div class="ot-label">{{ progress.label }}</div>
+        <div class="ot-big">{{ progress.done }} of {{ progress.total }} <small>consultants contacted</small></div>
+        <div class="ot-sub">{{ progress.days_left }} day{{ '' if progress.days_left == 1 else 's' }} left in the quarter</div>
+        <div class="ot-seg" aria-hidden="true">
+            {% if cnt_sum > 0 %}
+            <i class="s-overdue" style="width: {{ (cnt.overdue or 0) * 100 / cnt_sum }}%"></i>
+            <i class="s-never" style="width: {{ (cnt.never or 0) * 100 / cnt_sum }}%"></i>
+            <i class="s-due" style="width: {{ (cnt.due_soon or 0) * 100 / cnt_sum }}%"></i>
+            <i class="s-ok" style="width: {{ (cnt.ok or 0) * 100 / cnt_sum }}%"></i>
+            {% endif %}
         </div>
-        <div class="progress mb-3" style="height: 10px;" role="progressbar" aria-label="Quarter progress"
-             aria-valuenow="{{ progress.percent }}" aria-valuemin="0" aria-valuemax="100">
-            <div class="progress-bar bg-success" style="width: {{ progress.percent }}%"></div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 small">
-            <a class="badge text-bg-danger text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='overdue', owner=owner_filter) }}">{{ progress.counts.overdue }} overdue</a>
-            <a class="badge text-bg-secondary text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='never', owner=owner_filter) }}">{{ progress.counts.never }} never met</a>
-            <a class="badge text-bg-warning text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='due_soon', owner=owner_filter) }}">{{ progress.counts.due_soon }} due soon</a>
-            <a class="badge text-bg-success text-decoration-none" href="{{ url_for('dashboard.outreach_page', status='ok', owner=owner_filter) }}">{{ progress.counts.ok }} on track</a>
-            {% if status_filter or q %}<a class="badge text-bg-light text-decoration-none border" href="{{ url_for('dashboard.outreach_page', owner=owner_filter) }}">Clear filters</a>{% endif %}
+        <div class="ot-chips">
+            <a class="ot-chip" href="{{ url_for('dashboard.outreach_page', status='overdue', owner=owner_filter) }}"><span class="ot-dot s-overdue"></span><b>{{ cnt.overdue }}</b> overdue</a>
+            <a class="ot-chip" href="{{ url_for('dashboard.outreach_page', status='never', owner=owner_filter) }}"><span class="ot-dot s-never"></span><b>{{ cnt.never }}</b> never met</a>
+            <a class="ot-chip" href="{{ url_for('dashboard.outreach_page', status='due_soon', owner=owner_filter) }}"><span class="ot-dot s-due"></span><b>{{ cnt.due_soon }}</b> due soon</a>
+            <a class="ot-chip" href="{{ url_for('dashboard.outreach_page', status='ok', owner=owner_filter) }}"><span class="ot-dot s-ok"></span><b>{{ cnt.ok }}</b> on track</a>
+            {% if status_filter or q %}<a class="ot-chip ot-clear" href="{{ url_for('dashboard.outreach_page', owner=owner_filter) }}">Clear filters</a>{% endif %}
         </div>
     </div>
-</div>
+</section>
 
 <div class="row g-4">
     <div class="col-lg-8">
-        <form method="GET" class="d-flex flex-wrap gap-2 mb-3">
-            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width:240px" placeholder="Search name, email, firm…">
+        <form method="GET" class="ot-filters">
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width:260px" placeholder="Search name, email, firm…">
             <select name="status" class="form-select form-select-sm" style="max-width:160px">
                 <option value="">All statuses</option>
                 {% for key, label in [('never','Never met'),('overdue','Overdue'),('due_soon','Due soon'),('ok','On track')] %}
@@ -47,41 +111,41 @@
             <button class="btn btn-sm btn-primary" type="submit">Filter</button>
         </form>
 
-        <div class="card border-0 shadow-sm">
+        <div class="ot-panel">
             {% if consultants %}
             <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
-                <thead class="table-light"><tr>
-                    <th class="ps-3">Consultant</th><th>Last met</th><th>Next due</th><th>Status</th><th class="text-end pe-3">Log</th>
+            <table class="table ot-table align-middle mb-0">
+                <thead><tr>
+                    <th class="ps-4">Consultant</th><th>Last met</th><th>Next due</th><th>Status</th><th class="text-end pe-4">Log</th>
                 </tr></thead>
                 <tbody>
                 {% for c in consultants %}
                 <tr>
-                    <td class="ps-3">
-                        <a href="{{ url_for('dashboard.outreach_detail', consultant_id=c.id) }}" class="fw-semibold text-decoration-none">{{ c.name or c.email }}</a>
-                        <div class="text-muted">{{ c.firm or '—' }}{% if c.region %} · {{ c.region }}{% endif %}</div>
+                    <td class="ps-4">
+                        <a href="{{ url_for('dashboard.outreach_detail', consultant_id=c.id) }}" class="ot-name">{{ c.name or c.email }}</a>
+                        <div class="ot-meta">{{ c.firm or '—' }}{% if c.region %} · {{ c.region }}{% endif %}</div>
                     </td>
-                    <td>{{ c.last_touch or '—' }}{% if c.days_since_last is not none %}<div class="text-muted">{{ c.days_since_last }} days ago</div>{% endif %}</td>
+                    <td>{{ c.last_touch or '—' }}{% if c.days_since_last is not none %}<div class="ot-meta">{{ c.days_since_last }} days ago</div>{% endif %}</td>
                     <td>{{ c.due_date or '—' }}</td>
                     <td>
-                        {% if c.status == 'never' %}<span class="badge text-bg-secondary">Never met</span>
-                        {% elif c.status == 'overdue' %}<span class="badge text-bg-danger">Overdue {{ -c.days_until_due }}d</span>
-                        {% elif c.status == 'due_soon' %}<span class="badge text-bg-warning">Due in {{ c.days_until_due }}d</span>
-                        {% else %}<span class="badge text-bg-success">On track</span>{% endif %}
-                        {% if c.contacted_this_quarter %}<i class="bi bi-check-circle-fill text-success ms-1" title="Contacted this quarter"></i>{% endif %}
+                        {% if c.status == 'never' %}<span class="ot-pill never">Never met</span>
+                        {% elif c.status == 'overdue' %}<span class="ot-pill overdue">Overdue {{ -c.days_until_due }}d</span>
+                        {% elif c.status == 'due_soon' %}<span class="ot-pill due_soon">Due in {{ c.days_until_due }}d</span>
+                        {% else %}<span class="ot-pill ok">On track</span>{% endif %}
+                        {% if c.contacted_this_quarter %}<i class="bi bi-check-circle-fill ot-check" title="Contacted this quarter"></i>{% endif %}
                     </td>
-                    <td class="text-end pe-3">
-                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#log-{{ c.id }}">Log meeting</button>
+                    <td class="text-end pe-4">
+                        <button class="ot-btn" type="button" data-bs-toggle="collapse" data-bs-target="#log-{{ c.id }}">Log meeting</button>
                     </td>
                 </tr>
-                <tr class="collapse" id="log-{{ c.id }}"><td colspan="5" class="bg-light ps-3">
+                <tr class="collapse" id="log-{{ c.id }}"><td colspan="5" class="ps-4">
                     <form method="POST" action="{{ url_for('dashboard.outreach_log_touchpoint', consultant_id=c.id) }}" class="row g-2 py-2">
                         <input type="hidden" name="_back" value="/outreach">
                         <div class="col-md-3"><select name="kind" class="form-select form-select-sm" required>
                             {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
                         <div class="col-md-3"><input type="date" name="occurred_on" value="{{ today }}" max="{{ today }}" class="form-control form-control-sm" required></div>
                         <div class="col-md-4"><input type="text" name="notes" class="form-control form-control-sm" placeholder="What did you talk about? (optional)"></div>
-                        <div class="col-md-2"><button class="btn btn-sm btn-success w-100" type="submit">Save</button></div>
+                        <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" type="submit">Save</button></div>
                     </form>
                 </td></tr>
                 {% endfor %}
@@ -89,46 +153,42 @@
             </table>
             </div>
             {% else %}
-            <div class="text-center text-muted py-5">
-                <i class="bi bi-people fs-1 d-block mb-2 opacity-25"></i>
-                {% if status_filter or q %}No consultants match these filters.{% else %}No consultants yet. Add one, or{% if is_admin %} import everyone who has emailed DataDealer{% else %} ask an admin to import past senders{% endif %}.{% endif %}
+            <div class="ot-empty">
+                <div class="ic"><i class="bi bi-people"></i></div>
+                <div>{% if status_filter or q %}No consultants match these filters.{% else %}No consultants yet. Add one, or{% if is_admin %} import everyone who has emailed DataDealer{% else %} ask an admin to import past senders{% endif %}.{% endif %}</div>
             </div>
             {% endif %}
         </div>
     </div>
 
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-header bg-white fw-semibold"><i class="bi bi-person-plus me-2"></i>Add a consultant</div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('dashboard.outreach_add') }}">
-                    <div class="mb-2"><input type="email" name="email" class="form-control form-control-sm" placeholder="Email *" required></div>
-                    <div class="mb-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Name"></div>
-                    <div class="mb-2"><input type="text" name="firm" class="form-control form-control-sm" placeholder="Consulting firm"></div>
-                    <div class="mb-2"><input type="text" name="region" class="form-control form-control-sm" placeholder="Region"></div>
-                    {% if is_admin %}
-                    <div class="mb-2"><select name="owner_email" class="form-select form-select-sm">
-                        <option value="">Owner: unassigned</option>
-                        {% for o in owners %}<option value="{{ o.email }}">Owner: {{ o.name }}</option>{% endfor %}</select></div>
-                    {% endif %}
-                    <div class="mb-3"><label class="form-label small mb-1">Reach out every (days)</label>
-                        <input type="number" name="cadence_days" value="90" min="7" max="730" class="form-control form-control-sm"></div>
-                    <button class="btn btn-sm btn-primary w-100" type="submit">Add</button>
-                </form>
-            </div>
+        <div class="ot-side-card">
+            <h2>Add a consultant</h2>
+            <form method="POST" action="{{ url_for('dashboard.outreach_add') }}">
+                <div class="mb-2"><input type="email" name="email" class="form-control form-control-sm" placeholder="Email *" required></div>
+                <div class="mb-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Name"></div>
+                <div class="mb-2"><input type="text" name="firm" class="form-control form-control-sm" placeholder="Consulting firm"></div>
+                <div class="mb-2"><input type="text" name="region" class="form-control form-control-sm" placeholder="Region"></div>
+                {% if is_admin %}
+                <div class="mb-2"><select name="owner_email" class="form-select form-select-sm">
+                    <option value="">Owner: unassigned</option>
+                    {% for o in owners %}<option value="{{ o.email }}">Owner: {{ o.name }}</option>{% endfor %}</select></div>
+                {% endif %}
+                <div class="mb-3"><label class="form-label mb-1">Reach out every (days)</label>
+                    <input type="number" name="cadence_days" value="90" min="7" max="730" class="form-control form-control-sm"></div>
+                <button class="btn btn-sm btn-primary w-100" type="submit">Add</button>
+            </form>
         </div>
         {% if is_admin %}
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h6 class="fw-semibold"><i class="bi bi-inbox me-2"></i>Start from your inbox</h6>
-                <p class="text-muted small">Adds everyone who has ever emailed DataDealer (with their region when known).</p>
-                <form method="POST" action="{{ url_for('dashboard.outreach_import') }}">
-                    <select name="owner_email" class="form-select form-select-sm mb-2">
-                        <option value="">Owner: unassigned</option>
-                        {% for o in owners %}<option value="{{ o.email }}">Owner: {{ o.name }}</option>{% endfor %}</select>
-                    <button class="btn btn-sm btn-outline-primary w-100" type="submit">Import from request history</button>
-                </form>
-            </div>
+        <div class="ot-side-card">
+            <h2>Start from your inbox</h2>
+            <p class="ot-sub">Adds everyone who has ever emailed DataDealer (with their region when known).</p>
+            <form method="POST" action="{{ url_for('dashboard.outreach_import') }}">
+                <select name="owner_email" class="form-select form-select-sm mb-2">
+                    <option value="">Owner: unassigned</option>
+                    {% for o in owners %}<option value="{{ o.email }}">Owner: {{ o.name }}</option>{% endfor %}</select>
+                <button class="btn btn-sm btn-outline-primary w-100" type="submit">Import from request history</button>
+            </form>
         </div>
         {% endif %}
     </div>

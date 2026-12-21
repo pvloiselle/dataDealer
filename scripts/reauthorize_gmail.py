@@ -38,8 +38,8 @@ def main():
         f.write(creds.to_json())
     os.chmod(config.GMAIL_TOKEN_FILE, 0o600)
     print(f"Saved a new token for {email}.")
-    print("If it stops working again within about a week, your Google Cloud OAuth consent screen is "
-          "still in 'Testing' mode. Publish it to 'Production' (see DEMO.md).")
+    print("Note: while the Google Cloud app is in 'Testing' mode this token expires in about 7 days. "
+          "Run this script again the day before and the morning of any demo (see DEMO.md).")
 
 
 if __name__ == "__main__":

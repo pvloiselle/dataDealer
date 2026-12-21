@@ -2,17 +2,57 @@
 {% block title %}Users — DataDealer{% endblock %}
 
 {% block content %}
+<style>
+.cx-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));overflow:hidden;margin-bottom:24px}
+.cx-h{padding:16px 22px;border-bottom:1px solid var(--dd-border,#e6e8ec)}
+.cx-h h2{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--dd-ink,#0f172a);margin:0}
+.cx-h p{margin:2px 0 0;font-size:13px;color:var(--dd-muted,#64748b)}
+.cx-b{padding:20px 22px}
+.cx-card .form-label{font-size:12px;font-weight:500;color:var(--dd-ink-2,#334155);margin-bottom:5px}
+.cx-card .form-control,.cx-card .form-select{border-radius:var(--dd-radius,10px);border-color:var(--dd-border-strong,#d5d9e0)}
+.cx-card .form-control:focus,.cx-card .form-select:focus{border-color:var(--dd-accent,#14a597);box-shadow:0 0 0 3px rgba(20,165,151,.18)}
+.cx-btn{background:var(--dd-accent-600,#0f8a7e);border:1px solid var(--dd-accent-600,#0f8a7e);color:#fff;font-weight:500;border-radius:var(--dd-radius,10px);transition:background .15s}
+.cx-btn:hover{background:var(--dd-accent-700,#0c6f66);border-color:var(--dd-accent-700,#0c6f66);color:#fff}
+.cx-btn:focus-visible{outline:2px solid var(--dd-accent,#14a597);outline-offset:2px;color:#fff}
+.cx-table{width:100%;font-size:13px;border-collapse:collapse}
+.cx-table th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600;padding:10px 12px;background:#fafbfc;border-bottom:1px solid var(--dd-border,#e6e8ec);white-space:nowrap}
+.cx-table td{padding:12px;border-bottom:1px solid var(--dd-border,#e6e8ec);vertical-align:middle;color:var(--dd-ink-2,#334155)}
+.cx-table tbody tr:last-child td{border-bottom:0}
+.cx-table tbody tr:hover{background:#f9fafb}
+.cx-table-wrap{border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius,10px);overflow:hidden;margin-bottom:18px}
+.cx-chip{display:inline-block;font-size:12px;font-weight:500;border-radius:8px;padding:2px 8px;background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569);border:1px solid var(--dd-border,#e6e8ec)}
+.cx-chip.warn{background:var(--dd-warn-bg,#fff7e6);color:var(--dd-warn,#b45309);border-color:#f6dfb0}
+.cx-muted{color:var(--dd-muted,#64748b)}
+.cx-del{border:0;background:transparent;color:var(--dd-faint,#94a3b8);border-radius:8px;padding:4px 8px;transition:all .15s}
+.cx-del:hover,.cx-del:focus-visible{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
+.cx-empty{text-align:center;color:var(--dd-muted,#64748b);padding:28px 12px;font-size:13px}
+.cx-empty i{display:block;font-size:28px;color:var(--dd-faint,#94a3b8);margin-bottom:6px}
+.cx-hint{background:var(--dd-info-bg,#eff4ff);color:var(--dd-info,#1d4ed8);border-radius:var(--dd-radius,10px);padding:10px 14px;font-size:13px}
+@media (prefers-reduced-motion:reduce){.cx-card *{transition:none!important}}
+.ux-av{width:30px;height:30px;border-radius:50%;background:var(--dd-accent-100,#d5f3ee);color:var(--dd-accent-700,#0c6f66);font-weight:600;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.ux-name{display:flex;align-items:center;gap:10px;font-weight:500;color:var(--dd-ink,#0f172a)}
+.ux-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.ux-pill.admin{background:var(--dd-accent-50,#effaf8);color:var(--dd-accent-700,#0c6f66)}
+.ux-pill.cr{background:var(--dd-info-bg,#eff4ff);color:var(--dd-info,#1d4ed8)}
+.ux-pill.ok{background:var(--dd-success-bg,#ecfdf3);color:var(--dd-success,#15803d)}
+.ux-pill.off{background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)}
+.ux-pill.pw{background:var(--dd-warn-bg,#fff7e6);color:var(--dd-warn,#b45309);font-size:10.5px;margin-left:8px}
+.ux-act{display:inline-flex;align-items:center;gap:2px}
+.ux-act .btn{border:0;background:transparent;color:var(--dd-muted,#64748b);border-radius:8px;padding:5px 9px;transition:all .15s}
+.ux-act .btn:hover,.ux-act .btn:focus-visible{background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-ink,#0f172a)}
+.ux-act .btn-danger-act:hover,.ux-act .btn-danger-act:focus-visible{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
+.ux-act .btn-ok-act:hover,.ux-act .btn-ok-act:focus-visible{background:var(--dd-success-bg,#ecfdf3);color:var(--dd-success,#15803d)}
+.ux-act .btn:disabled{opacity:.35}
+</style>
 <div class="page-header">
-    <h1><i class="bi bi-people me-2"></i>User Management</h1>
+    <h1>User management</h1>
     <p class="text-muted mb-0">Create and manage dashboard accounts for admins and CR team members.</p>
 </div>
 
 <!-- ── Create user form ── -->
-<div class="card mb-4">
-    <div class="card-header">
-        <h6 class="mb-0"><i class="bi bi-person-plus me-2"></i>Create New Account</h6>
-    </div>
-    <div class="card-body">
+<div class="cx-card">
+    <div class="cx-h"><h2>Create new account</h2><p>Accounts for admins and CR team members.</p></div>
+    <div class="cx-b">
         <form method="POST" action="{{ url_for('dashboard.create_user') }}">
             <div class="row g-3">
                 <div class="col-md-3">
@@ -37,7 +77,7 @@
                     <div class="form-text">User will be prompted to change on first login.</div>
                 </div>
                 <div class="col-md-1 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">
+                    <button type="submit" class="btn cx-btn w-100" title="Create account" aria-label="Create account">
                         <i class="bi bi-plus-lg"></i>
                     </button>
                 </div>
@@ -47,13 +87,11 @@
 </div>
 
 <!-- ── Users table ── -->
-<div class="card">
-    <div class="card-header">
-        <h6 class="mb-0"><i class="bi bi-people me-2"></i>All Accounts</h6>
-    </div>
-    <div class="card-body p-0">
+<div class="cx-card">
+    <div class="cx-h"><h2>All accounts</h2></div>
+    <div class="p-0">
         {% if users %}
-        <table class="table table-hover mb-0 align-middle">
+        <div class="table-responsive"><table class="cx-table">
             <thead>
                 <tr>
                     <th class="ps-3">Name</th>
@@ -68,31 +106,32 @@
             <tbody>
                 {% for user in users %}
                 <tr>
-                    <td class="ps-3 fw-medium">
-                        {{ user.name }}
+                    <td class="ps-3">
+                        <div class="ux-name">
+                            <span class="ux-av" aria-hidden="true">{{ (user.name or '?')[:1]|upper }}</span>
+                            <span>{{ user.name }}
                         {% if user.must_change_password %}
-                        <span class="badge ms-1" style="background:#fef9c3;color:#854d0e;font-size:0.65rem;">
-                            <i class="bi bi-key me-1"></i>must change pw
-                        </span>
-                        {% endif %}
+                        <span class="ux-pill pw"><i class="bi bi-key"></i>must change pw</span>
+                        {% endif %}</span>
+                        </div>
                     </td>
                     <td class="text-muted">{{ user.email }}</td>
                     <td>
                         {% if user.role == 'admin' %}
-                        <span class="badge" style="background:rgba(37,99,235,0.1);color:#2563eb;">
-                            <i class="bi bi-shield-fill-check me-1"></i>Admin
+                        <span class="ux-pill admin">
+                            <i class="bi bi-shield-fill-check"></i>Admin
                         </span>
                         {% else %}
-                        <span class="badge" style="background:#f1f5f9;color:#475569;">
-                            <i class="bi bi-person-circle me-1"></i>CR Member
+                        <span class="ux-pill cr">
+                            <i class="bi bi-person-circle"></i>CR Member
                         </span>
                         {% endif %}
                     </td>
                     <td>
                         {% if user.is_active %}
-                        <span class="badge" style="background:#dcfce7;color:#15803d;">Active</span>
+                        <span class="ux-pill ok">Active</span>
                         {% else %}
-                        <span class="badge" style="background:#fee2e2;color:#dc2626;">Inactive</span>
+                        <span class="ux-pill off">Inactive</span>
                         {% endif %}
                     </td>
                     <td class="text-muted small">
@@ -102,9 +141,9 @@
                         {{ user.created_date[:10] if user.created_date else '—' }}
                     </td>
                     <td class="text-end pe-3">
-                        <div class="d-flex gap-1 justify-content-end">
+                        <div class="ux-act">
                             <!-- Reset password -->
-                            <button class="btn btn-sm btn-outline-secondary"
+                            <button class="btn btn-sm" aria-label="Reset password"
                                     data-bs-toggle="modal"
                                     data-bs-target="#resetModal{{ user.id }}"
                                     title="Reset password">
@@ -116,19 +155,19 @@
                                 {% if user.is_active %}
                                 <form method="POST" action="{{ url_for('dashboard.deactivate_user', user_id=user.id) }}" class="m-0"
                                       onsubmit="return confirm('Deactivate {{ user.name }}? They will no longer be able to log in.')">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate">
+                                    <button type="submit" class="btn btn-sm btn-danger-act" title="Deactivate" aria-label="Deactivate">
                                         <i class="bi bi-person-x"></i>
                                     </button>
                                 </form>
                                 {% else %}
                                 <form method="POST" action="{{ url_for('dashboard.reactivate_user', user_id=user.id) }}" class="m-0">
-                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Reactivate">
+                                    <button type="submit" class="btn btn-sm btn-ok-act" title="Reactivate" aria-label="Reactivate">
                                         <i class="bi bi-person-check"></i>
                                     </button>
                                 </form>
                                 {% endif %}
                             {% else %}
-                            <button class="btn btn-sm btn-outline-secondary" disabled title="Cannot deactivate yourself">
+                            <button class="btn btn-sm" disabled title="Cannot deactivate yourself">
                                 <i class="bi bi-person-x"></i>
                             </button>
                             {% endif %}
@@ -156,7 +195,7 @@
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                                    <button type="submit" class="btn btn-primary btn-sm">
+                                    <button type="submit" class="btn cx-btn btn-sm">
                                         <i class="bi bi-key me-1"></i>Reset
                                     </button>
                                 </div>
@@ -167,10 +206,10 @@
 
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
-        <div class="text-center text-muted py-5">
-            <i class="bi bi-people fs-1 d-block mb-2 opacity-25"></i>
+        <div class="cx-empty">
+            <i class="bi bi-people"></i>
             No users yet. Create the first account above.
         </div>
         {% endif %}

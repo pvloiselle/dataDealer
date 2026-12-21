@@ -201,6 +201,7 @@ def index():
         stale_files=stale_files,
         stale_count=len(stale_files),
         must_change_password=must_change_password,
+        poll_minutes=config.POLL_INTERVAL_MINUTES,
     )
 
 

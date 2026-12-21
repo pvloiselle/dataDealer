@@ -2,17 +2,133 @@
 {% block title %}Dashboard — DataDealer{% endblock %}
 
 {% block content %}
+<style>
+    .dx-callout {
+        display: flex; align-items: center; gap: 12px;
+        background: var(--dd-warn-bg, #fff7e6); color: var(--dd-warn, #b45309);
+        border: 1px solid #fde4b0; border-radius: var(--dd-radius, 10px);
+        padding: 12px 16px; margin-bottom: 24px; font-size: 13.5px;
+    }
+    .dx-callout i { font-size: 16px; }
+    .dx-callout a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .dx-callout span { color: #7a3e07; }
+
+    .dx-stats { display: grid; gap: 16px; margin-bottom: 24px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .dx-stat {
+        background: var(--dd-surface, #fff);
+        border: 1px solid var(--dd-border, #e6e8ec);
+        border-radius: var(--dd-radius-lg, 14px);
+        box-shadow: var(--dd-shadow-sm, 0 1px 2px rgba(15,23,42,.04));
+        padding: 18px 20px;
+        transition: box-shadow .15s, border-color .15s;
+    }
+    .dx-stat:hover { box-shadow: var(--dd-shadow-md, 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06)); }
+    .dx-stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .dx-label {
+        font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+        color: var(--dd-muted, #64748b);
+    }
+    .dx-icon {
+        width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 15px;
+    }
+    .dx-icon.t-accent { background: var(--dd-accent-50, #effaf8); color: var(--dd-accent-600, #0f8a7e); }
+    .dx-icon.t-success { background: var(--dd-success-bg, #ecfdf3); color: var(--dd-success, #15803d); }
+    .dx-icon.t-warn { background: var(--dd-warn-bg, #fff7e6); color: var(--dd-warn, #b45309); }
+    .dx-icon.t-violet { background: var(--dd-violet-bg, #f4f0ff); color: var(--dd-violet, #6d28d9); }
+    .dx-icon.t-danger { background: var(--dd-danger-bg, #fef3f2); color: var(--dd-danger, #b42318); }
+    .dx-value {
+        font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em;
+        color: var(--dd-ink, #0f172a); font-variant-numeric: tabular-nums;
+    }
+    .dx-meta { margin: 8px 0 0; font-size: 12.5px; color: var(--dd-muted, #64748b); }
+    .dx-meta a { color: var(--dd-accent-600, #0f8a7e); text-decoration: none; font-weight: 500; }
+    .dx-meta a:hover { color: var(--dd-accent-700, #0c6f66); text-decoration: underline; }
+
+    .dx-card {
+        background: var(--dd-surface, #fff);
+        border: 1px solid var(--dd-border, #e6e8ec);
+        border-radius: var(--dd-radius-lg, 14px);
+        box-shadow: var(--dd-shadow-sm, 0 1px 2px rgba(15,23,42,.04));
+        overflow: hidden;
+    }
+    .dx-card + .dx-card { margin-top: 24px; }
+    .dx-card-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 16px 20px; border-bottom: 1px solid var(--dd-border, #e6e8ec);
+    }
+    .dx-card-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0; color: var(--dd-ink, #0f172a); }
+    .dx-link { font-size: 13px; font-weight: 500; color: var(--dd-accent-600, #0f8a7e); text-decoration: none; }
+    .dx-link:hover { color: var(--dd-accent-700, #0c6f66); text-decoration: underline; }
+    .dx-table { width: 100%; border-collapse: collapse; }
+    .dx-table th {
+        font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+        color: var(--dd-muted, #64748b); text-align: left; padding: 10px 20px; background: #fafbfc;
+        border-bottom: 1px solid var(--dd-border, #e6e8ec); white-space: nowrap;
+    }
+    .dx-table td {
+        padding: 13px 20px; border-bottom: 1px solid #eff1f4; vertical-align: middle;
+        color: var(--dd-ink-2, #334155); font-size: 13.5px;
+    }
+    .dx-table tbody tr:last-child td { border-bottom: 0; }
+    .dx-table tbody tr { transition: background .12s; }
+    .dx-table tbody tr:hover { background: #fafbfc; }
+    .dx-sender { font-weight: 500; color: var(--dd-ink, #0f172a); max-width: 210px; }
+    .dx-summary { color: var(--dd-muted, #64748b); font-size: 13px; }
+    .dx-time { color: var(--dd-muted, #64748b); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dx-pill {
+        display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
+        padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .dx-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .dx-pill.s-success { color: #15803d; background: #ecfdf3; }
+    .dx-pill.s-warn { color: #b45309; background: #fff7e6; }
+    .dx-pill.s-violet { color: #6d28d9; background: #f4f0ff; }
+    .dx-pill.s-info { color: #1d4ed8; background: #eff4ff; }
+    .dx-pill.s-neutral { color: #475569; background: #f1f3f6; }
+    .dx-pill.s-danger { color: #b42318; background: #fef3f2; }
+    .dx-chip {
+        display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 8px;
+        background: #f1f3f6; color: #475569;
+    }
+    .dx-empty { text-align: center; padding: 56px 24px; color: var(--dd-muted, #64748b); }
+    .dx-empty i { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 14px; border-radius: 12px;
+        background: var(--dd-accent-50, #effaf8); color: var(--dd-accent-600, #0f8a7e); font-size: 20px; }
+    .dx-empty p { max-width: 380px; margin: 0 auto; line-height: 1.55; }
+
+    .dx-steps { padding: 8px 20px 20px; margin: 0; list-style: none; }
+    .dx-steps li { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #eff1f4; }
+    .dx-steps li:last-child { border-bottom: 0; padding-bottom: 0; }
+    .dx-step-n {
+        flex: 0 0 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+        font-size: 12px; font-weight: 600; background: var(--dd-accent-50, #effaf8); color: var(--dd-accent-700, #0c6f66);
+        font-variant-numeric: tabular-nums;
+    }
+    .dx-step-t { font-weight: 600; font-size: 13.5px; color: var(--dd-ink, #0f172a); margin-bottom: 2px; }
+    .dx-step-d { font-size: 12.5px; line-height: 1.55; color: var(--dd-muted, #64748b); }
+    .dx-step-d strong { color: var(--dd-ink-2, #334155); font-weight: 600; }
+    @media (prefers-reduced-motion: reduce) { .dx-stat, .dx-table tbody tr { transition: none; } }
+</style>
+
+{% macro stat(label, value, tone, icon) %}
+<div class="dx-stat">
+    <div class="dx-stat-top">
+        <span class="dx-label">{{ label }}</span>
+        <span class="dx-icon t-{{ tone }}"><i class="bi bi-{{ icon }}"></i></span>
+    </div>
+    <div class="dx-value">{{ value }}</div>
+    <p class="dx-meta">{{ caller() }}</p>
+</div>
+{% endmacro %}
 
 {% if must_change_password %}
-<div class="alert alert-warning border-0 d-flex align-items-center gap-2 mb-0 rounded-0" role="alert"
-     style="border-radius: 0 !important; margin: -2.25rem -2.75rem 2.25rem; padding: 0.75rem 2.75rem;">
-    <i class="bi bi-key-fill text-warning"></i>
+<div class="dx-callout" role="alert">
+    <i class="bi bi-key-fill"></i>
     <span>Your password was set by an administrator. <strong>Please <a href="{{ url_for('dashboard.change_own_password') }}">change it now</a></strong> to secure your account.</span>
 </div>
 {% endif %}
 
 <div class="page-header">
-    <h1><i class="bi bi-speedometer2 me-2"></i>Dashboard</h1>
+    <h1>Dashboard</h1>
     <p class="text-muted mb-0">
         {% if session.get('user_role') == 'cr_member' %}
             Your assigned requests — pending, resolved, and recent activity.
@@ -23,292 +139,178 @@
 </div>
 
 <!-- ── Summary stat cards ── -->
-<div class="row g-3 mb-4">
+<div class="dx-stats">
 
 {% if session.get('user_role') == 'cr_member' %}
 
-    <div class="col-md-4">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #2563eb;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">My Requests</span>
-                    <div class="stat-icon-badge" style="background: rgba(37,99,235,0.08);">
-                        <i class="bi bi-envelope-open" style="color: #2563eb;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #2563eb;">{{ total_requests }}</div>
-                <p class="text-muted small mt-2 mb-0">Total assigned to you</p>
-            </div>
-        </div>
-    </div>
+    {% call stat('My Requests', total_requests, 'accent', 'envelope-open') %}Total assigned to you{% endcall %}
 
-    <div class="col-md-4">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #f59e0b;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Needs Attention</span>
-                    <div class="stat-icon-badge" style="background: rgba(245,158,11,0.08);">
-                        <i class="bi bi-flag" style="color: #f59e0b;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #f59e0b;">{{ forwarded_count }}</div>
-                <p class="text-muted small mt-2 mb-0">
-                    {% if forwarded_count > 0 %}
-                        <a href="{{ url_for('dashboard.review') }}">View queue →</a>
-                    {% else %}
-                        Queue is clear
-                    {% endif %}
-                </p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Needs Attention', forwarded_count, 'warn', 'flag') %}
+        {% if forwarded_count > 0 %}
+            <a href="{{ url_for('dashboard.review') }}">View queue →</a>
+        {% else %}
+            Queue is clear
+        {% endif %}
+    {% endcall %}
 
-    <div class="col-md-4">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #10b981;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Resolved</span>
-                    <div class="stat-icon-badge" style="background: rgba(16,185,129,0.08);">
-                        <i class="bi bi-check-circle" style="color: #10b981;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #10b981;">{{ resolved_count }}</div>
-                <p class="text-muted small mt-2 mb-0">Marked as handled</p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Resolved', resolved_count, 'success', 'check-circle') %}Marked as handled{% endcall %}
 
 {% else %}
 
-    <div class="col-md-3">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #2563eb;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Total Requests</span>
-                    <div class="stat-icon-badge" style="background: rgba(37,99,235,0.08);">
-                        <i class="bi bi-envelope-open" style="color: #2563eb;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #2563eb;">{{ total_requests }}</div>
-                <p class="text-muted small mt-2 mb-0">All-time emails received</p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Total Requests', total_requests, 'accent', 'envelope-open') %}All-time emails received{% endcall %}
 
-    <div class="col-md-3">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #10b981;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Auto-Sent</span>
-                    <div class="stat-icon-badge" style="background: rgba(16,185,129,0.08);">
-                        <i class="bi bi-check-circle" style="color: #10b981;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #10b981;">{{ auto_fulfilled }}</div>
-                <p class="text-muted small mt-2 mb-0">Sent automatically (high confidence)</p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Auto-Sent', auto_fulfilled, 'success', 'check-circle') %}Sent automatically (high confidence){% endcall %}
 
-    <div class="col-md-3">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #f59e0b;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Forwarded</span>
-                    <div class="stat-icon-badge" style="background: rgba(245,158,11,0.08);">
-                        <i class="bi bi-forward" style="color: #f59e0b;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #f59e0b;">{{ forwarded_count }}</div>
-                <p class="text-muted small mt-2 mb-0">
-                    {% if forwarded_count > 0 %}
-                        <a href="{{ url_for('dashboard.review') }}">View forwarded →</a>
-                    {% else %}
-                        None pending
-                    {% endif %}
-                </p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Forwarded', forwarded_count, 'warn', 'forward') %}
+        {% if forwarded_count > 0 %}
+            <a href="{{ url_for('dashboard.review') }}">View forwarded →</a>
+        {% else %}
+            None pending
+        {% endif %}
+    {% endcall %}
 
-    <div class="col-md-3">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #6366f1;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Files Indexed</span>
-                    <div class="stat-icon-badge" style="background: rgba(99,102,241,0.08);">
-                        <i class="bi bi-file-earmark" style="color: #6366f1;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #6366f1;">{{ total_files }}</div>
-                <p class="text-muted small mt-2 mb-0">
-                    <a href="{{ url_for('dashboard.upload') }}">Manage files →</a>
-                </p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Files Indexed', total_files, 'violet', 'file-earmark') %}
+        <a href="{{ url_for('dashboard.upload') }}">Manage files →</a>
+    {% endcall %}
 
-    <div class="col-md-3">
-        <div class="card stat-card stat-card-accent h-100" style="--stat-accent-color: #f43f5e;">
-            <div class="card-body">
-                <div class="d-flex align-items-start justify-content-between mb-3">
-                    <span class="text-muted small">Needs Update</span>
-                    <div class="stat-icon-badge" style="background: rgba(244,63,94,0.08);">
-                        <i class="bi bi-exclamation-triangle" style="color: #f43f5e;"></i>
-                    </div>
-                </div>
-                <div class="stat-number" style="color: #f43f5e;">{{ stale_count }}</div>
-                <p class="text-muted small mt-2 mb-0">
-                    {% if stale_count > 0 %}
-                        <a href="#stale-files">View stale files ↓</a>
-                    {% else %}
-                        All files up to date
-                    {% endif %}
-                </p>
-            </div>
-        </div>
-    </div>
+    {% call stat('Needs Update', stale_count, 'danger', 'exclamation-triangle') %}
+        {% if stale_count > 0 %}
+            <a href="#stale-files">View stale files ↓</a>
+        {% else %}
+            All files up to date
+        {% endif %}
+    {% endcall %}
 
 {% endif %}
 
 </div>
 
+<div class="row g-4">
+<div class="col-xl-8">
+
 <!-- ── Recent activity ── -->
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0 fw-semibold">
-            <i class="bi bi-clock-history me-2"></i>Recent Requests
-        </h6>
-    </div>
-    <div class="card-body p-0">
+<div class="dx-card">
+    <div class="dx-card-head">
+        <h2>Recent Requests</h2>
         {% if recent_requests %}
-            <table class="table table-hover mb-0 align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">Sender</th>
-                        <th>Summary</th>
-                        <th>Status</th>
-                        <th>Received</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for req in recent_requests %}
-                    <tr>
-                        <td class="ps-3">
-                            <span class="text-truncate d-inline-block" style="max-width: 200px;"
-                                  title="{{ req.sender_email }}">
-                                {{ req.sender_email }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="text-muted small">
-                                {{ req.parse_summary or req.subject or '(not yet parsed)' }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="badge badge-{{ req.status }} rounded-pill px-2 py-1">
-                                {{ req.status | replace('_', ' ') | title }}
-                            </span>
-                        </td>
-                        <td class="text-muted small">
-                            {{ req.received_at[:16] | replace('T', ' ') if req.received_at else '—' }}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        {% else %}
-            <div class="text-center text-muted py-5">
-                <i class="bi bi-inbox fs-1 d-block mb-2 opacity-25"></i>
-                No requests received yet. DataDealer will start processing emails
-                automatically once it connects to Gmail.
-            </div>
+        <a href="{{ url_for('dashboard.log') }}" class="dx-link">View full log →</a>
         {% endif %}
     </div>
     {% if recent_requests %}
-    <div class="card-footer bg-white text-end">
-        <a href="{{ url_for('dashboard.log') }}" class="text-decoration-none small">
-            View full log →
-        </a>
-    </div>
-    {% endif %}
-</div>
-
-{% if stale_files %}
-<!-- ── Stale Files ── -->
-<div class="card shadow-sm border-0 mt-4" id="stale-files">
-    <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0 fw-semibold text-warning">
-            <i class="bi bi-exclamation-triangle me-2"></i>Files Needing Update
-        </h6>
-    </div>
-    <div class="card-body p-0">
-        <table class="table table-hover mb-0 align-middle">
-            <thead class="table-light">
+        <div class="table-responsive">
+        <table class="dx-table">
+            <thead>
                 <tr>
-                    <th class="ps-3">Filename</th>
-                    <th>Firm</th>
-                    <th>Fund</th>
-                    <th>Cadence</th>
-                    <th>Expected Update</th>
-                    <th>Days Overdue</th>
+                    <th>Sender</th>
+                    <th>Summary</th>
+                    <th>Status</th>
+                    <th>Received</th>
                 </tr>
             </thead>
             <tbody>
-                {% for sf in stale_files %}
-                {% set upload_date = sf.upload_date[:10] if sf.upload_date else '—' %}
-                {% set today = namespace(val='') %}
+                {% for req in recent_requests %}
+                {% if req.status in ['auto_sent', 'auto_fulfilled'] %}{% set tone = 'success' %}
+                {% elif req.status == 'forwarded' %}{% set tone = 'warn' %}
+                {% elif req.status == 'pending_clarification' %}{% set tone = 'violet' %}
+                {% elif req.status == 'reviewed' %}{% set tone = 'info' %}
+                {% else %}{% set tone = 'neutral' %}{% endif %}
                 <tr>
-                    <td class="ps-3">
-                        <i class="bi bi-file-earmark-text me-1 text-muted"></i>
-                        {{ sf.filename }}
-                    </td>
-                    <td class="text-muted small">{{ sf.firm_name }}</td>
-                    <td class="text-muted small">{{ sf.fund_name }}</td>
                     <td>
-                        <span class="badge bg-light text-dark border">
-                            {{ sf.update_cadence | title }}
-                        </span>
+                        <span class="dx-sender text-truncate d-inline-block align-middle"
+                              title="{{ req.sender_email }}">{{ req.sender_email }}</span>
                     </td>
-                    <td class="text-muted small">{{ sf.next_update_date or '—' }}</td>
+                    <td><span class="dx-summary">{{ req.parse_summary or req.subject or '(not yet parsed)' }}</span></td>
                     <td>
-                        <span class="badge" style="background-color:#fee2e2;color:#dc2626;">
-                            <i class="bi bi-exclamation-triangle me-1"></i>Overdue
-                        </span>
+                        <span class="dx-pill s-{{ tone }}">{{ req.status | replace('_', ' ') | title }}</span>
                     </td>
+                    <td class="dx-time">{{ req.received_at[:16] | replace('T', ' ') if req.received_at else '—' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
+        </div>
+    {% else %}
+        <div class="dx-empty dd-empty">
+            <i class="bi bi-inbox"></i>
+            <p>No requests received yet. DataDealer will start processing emails
+            automatically once it connects to Gmail.</p>
+        </div>
+    {% endif %}
+</div>
+
+</div>
+<div class="col-xl-4">
+
+<!-- ── How it works reminder ── -->
+<div class="dx-card">
+    <div class="dx-card-head"><h2>How DataDealer works</h2></div>
+    <ol class="dx-steps">
+        <li>
+            <span class="dx-step-n">1</span>
+            <div>
+                <div class="dx-step-t">Receives email</div>
+                <div class="dx-step-d">Polls Gmail inbox every {{ poll_minutes|default(5) }} minute{{ '' if poll_minutes|default(5) == 1 else 's' }} for new requests from consultants.</div>
+            </div>
+        </li>
+        <li>
+            <span class="dx-step-n">2</span>
+            <div>
+                <div class="dx-step-t">Checks permission</div>
+                <div class="dx-step-d">Verifies the sender is on the approved list for the requested fund.</div>
+            </div>
+        </li>
+        <li>
+            <span class="dx-step-n">3</span>
+            <div>
+                <div class="dx-step-t">Routes the request</div>
+                <div class="dx-step-d">High-confidence matches (approved sender + strong file match) are <strong>sent automatically</strong>.
+                Anything uncertain is <strong>forwarded to the consultant email</strong> with full context.</div>
+            </div>
+        </li>
+    </ol>
+</div>
+
+</div>
+</div>
+
+{% if stale_files %}
+<!-- ── Stale Files ── -->
+<div class="dx-card mt-4" id="stale-files">
+    <div class="dx-card-head">
+        <h2><i class="bi bi-exclamation-triangle me-2" style="color: var(--dd-warn, #b45309);"></i>Files Needing Update</h2>
+        <a href="{{ url_for('dashboard.upload') }}" class="dx-link">Upload updated files →</a>
     </div>
-    <div class="card-footer bg-white text-end">
-        <a href="{{ url_for('dashboard.upload') }}" class="text-decoration-none small">
-            Upload updated files →
-        </a>
+    <div class="table-responsive">
+    <table class="dx-table">
+        <thead>
+            <tr>
+                <th>Filename</th>
+                <th>Firm</th>
+                <th>Fund</th>
+                <th>Cadence</th>
+                <th>Expected Update</th>
+                <th>Days Overdue</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sf in stale_files %}
+            {% set upload_date = sf.upload_date[:10] if sf.upload_date else '—' %}
+            {% set today = namespace(val='') %}
+            <tr>
+                <td style="font-weight:500;color:var(--dd-ink,#0f172a);">
+                    <i class="bi bi-file-earmark-text me-1 text-muted"></i>{{ sf.filename }}
+                </td>
+                <td class="dx-summary">{{ sf.firm_name }}</td>
+                <td class="dx-summary">{{ sf.fund_name }}</td>
+                <td><span class="dx-chip">{{ sf.update_cadence | title }}</span></td>
+                <td class="dx-time">{{ sf.next_update_date or '—' }}</td>
+                <td><span class="dx-pill s-danger">Overdue</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
     </div>
 </div>
 {% endif %}
-
-<!-- ── How it works reminder ── -->
-<div class="alert alert-info mt-4 border-0 shadow-sm" role="alert">
-    <h6 class="alert-heading fw-semibold">
-        <i class="bi bi-info-circle me-2"></i>How DataDealer works
-    </h6>
-    <div class="row small">
-        <div class="col-md-4">
-            <strong>1. Receives email</strong><br>
-            Polls Gmail inbox every {{ 5 }} minutes for new requests from consultants.
-        </div>
-        <div class="col-md-4">
-            <strong>2. Checks permission</strong><br>
-            Verifies the sender is on the approved list for the requested fund.
-        </div>
-        <div class="col-md-4">
-            <strong>3. Routes the request</strong><br>
-            High-confidence matches (approved sender + strong file match) are <strong>sent automatically</strong>.
-            Anything uncertain is <strong>forwarded to the consultant email</strong> with full context.
-        </div>
-    </div>
-</div>
 
 {% endblock %}

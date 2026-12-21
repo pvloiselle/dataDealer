@@ -2,15 +2,153 @@
 {% block title %}Review Queue — DataDealer{% endblock %}
 
 {% block content %}
+<style>
+    .rq-lead { color: var(--dd-muted, #64748b); max-width: 720px; margin: .35rem 0 0; font-size: .9rem; line-height: 1.55; }
+    .rq-count {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 26px; height: 24px; padding: 0 8px; margin-left: .6rem;
+        border-radius: 999px; font-size: .75rem; font-weight: 600; vertical-align: middle;
+        background: var(--dd-warn-bg, #fff7e6); color: var(--dd-warn, #b45309);
+        border: 1px solid rgba(180,83,9,.18); letter-spacing: 0; font-variant-numeric: tabular-nums;
+    }
+    .rq-filter { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .rq-micro {
+        font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600;
+        color: var(--dd-muted, #64748b);
+    }
+    .rq-seg {
+        display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
+        background: var(--dd-neutral-bg, #f1f3f6); border-radius: 10px;
+    }
+    .rq-seg a {
+        padding: .3rem .8rem; border-radius: 8px; font-size: .8125rem; font-weight: 500;
+        color: var(--dd-muted, #64748b); text-decoration: none; transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .rq-seg a:hover { color: var(--dd-ink, #0f172a); background: rgba(255,255,255,.6); }
+    .rq-seg a.active {
+        background: var(--dd-surface, #fff); color: var(--dd-ink, #0f172a);
+        box-shadow: 0 1px 2px rgba(15,23,42,.08), 0 0 0 1px var(--dd-border, #e6e8ec);
+    }
+    .rq-seg a:focus-visible { outline: 2px solid var(--dd-accent, #14a597); outline-offset: 2px; }
+
+    .rq-card {
+        background: var(--dd-surface, #fff); border: 1px solid var(--dd-border, #e6e8ec);
+        border-radius: var(--dd-radius-lg, 14px); margin-bottom: 1rem; overflow: hidden;
+        box-shadow: var(--dd-shadow-sm, 0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.04));
+        transition: box-shadow .18s ease, border-color .18s ease;
+    }
+    .rq-card:hover { box-shadow: var(--dd-shadow-md, 0 4px 12px rgba(15,23,42,.06), 0 2px 4px rgba(15,23,42,.04)); }
+    .rq-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+        padding: .95rem 1.25rem; border-bottom: 1px solid var(--dd-border, #e6e8ec);
+    }
+    .rq-sender { display: flex; align-items: center; gap: .65rem; min-width: 0; flex-wrap: wrap; }
+    .rq-avatar {
+        width: 32px; height: 32px; border-radius: 50%; flex: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: var(--dd-accent-50, #effaf8); color: var(--dd-accent-700, #0c6f66);
+        font-weight: 600; font-size: .8rem; text-transform: uppercase;
+    }
+    .rq-sender-name { font-weight: 600; color: var(--dd-ink, #0f172a); overflow-wrap: anywhere; }
+    .rq-age { color: var(--dd-faint, #94a3b8); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+    .rq-assignee {
+        display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem;
+        border-radius: 8px; font-size: .75rem; font-weight: 500;
+        background: var(--dd-info-bg, #eff4ff); color: var(--dd-info, #1d4ed8);
+    }
+    .rq-status {
+        display: inline-flex; align-items: center; padding: .2rem .65rem; border-radius: 999px;
+        font-size: .75rem; font-weight: 600; background: var(--dd-warn-bg, #fff7e6); color: var(--dd-warn, #b45309);
+        border: 1px solid rgba(180,83,9,.15);
+    }
+    .rq-status.is-flagged { background: var(--dd-danger-bg, #fef3f2); color: var(--dd-danger, #b42318); border-color: rgba(180,35,24,.15); }
+
+    .rq-body { padding: 1.25rem; }
+    .rq-subject { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.01em; color: var(--dd-ink, #0f172a); margin: 0 0 .9rem; }
+    .rq-summary {
+        background: var(--dd-bg, #f6f7f9); border: 1px solid var(--dd-border, #e6e8ec);
+        border-radius: 10px; padding: .75rem .95rem; margin-bottom: 1rem;
+        color: var(--dd-ink-2, #334155); font-size: .9rem; line-height: 1.5;
+    }
+    .rq-summary .rq-micro { display: block; margin-bottom: .25rem; }
+    .rq-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+    .rq-field {
+        border: 1px solid var(--dd-border, #e6e8ec); border-radius: 10px; padding: .55rem .8rem;
+        background: var(--dd-surface, #fff);
+    }
+    .rq-field .rq-micro { margin-bottom: .15rem; }
+    .rq-field-val { font-weight: 500; color: var(--dd-ink, #0f172a); overflow-wrap: anywhere; }
+    .rq-callout {
+        display: flex; gap: .65rem; align-items: flex-start;
+        background: var(--dd-warn-bg, #fff7e6); color: #7c3f06;
+        border: 1px solid rgba(180,83,9,.2); border-left: 3px solid var(--dd-warn, #b45309);
+        border-radius: 10px; padding: .7rem .95rem; font-size: .875rem; line-height: 1.5; margin-bottom: .9rem;
+    }
+    .rq-callout i { color: var(--dd-warn, #b45309); margin-top: 2px; }
+    .rq-callout strong { font-weight: 600; }
+    .rq-link-btn {
+        display: inline-flex; align-items: center; gap: .4rem; background: none; border: 0; padding: .25rem 0;
+        color: var(--dd-accent-700, #0c6f66); font-weight: 500; font-size: .8125rem; cursor: pointer; border-radius: 6px;
+    }
+    .rq-link-btn:hover { color: var(--dd-accent-600, #0f8a7e); text-decoration: underline; }
+    .rq-link-btn:focus-visible { outline: 2px solid var(--dd-accent, #14a597); outline-offset: 2px; }
+    .rq-link-btn i { transition: transform .18s ease; }
+    .rq-link-btn:not(.collapsed) i { transform: rotate(180deg); }
+    .rq-email {
+        background: var(--dd-bg, #f6f7f9); border: 1px solid var(--dd-border, #e6e8ec); border-radius: 10px;
+        padding: .85rem 1rem; font-size: .8125rem; color: var(--dd-ink-2, #334155);
+        white-space: pre-wrap; word-break: break-word; margin: .5rem 0 0; font-family: inherit;
+        max-height: 320px; overflow-y: auto;
+    }
+
+    .rq-panel {
+        background: var(--dd-bg, #f6f7f9); border: 1px solid var(--dd-border, #e6e8ec);
+        border-radius: 12px; padding: 1.1rem; height: 100%;
+    }
+    .rq-section + .rq-section { border-top: 1px solid var(--dd-border, #e6e8ec); margin-top: 1.1rem; padding-top: 1.1rem; }
+    .rq-section-title { font-size: .9375rem; font-weight: 600; letter-spacing: -.01em; color: var(--dd-ink, #0f172a); margin: 0 0 .25rem; }
+    .rq-section-help { font-size: .8125rem; color: var(--dd-muted, #64748b); margin: 0 0 .8rem; line-height: 1.5; }
+    .rq-panel .form-select, .rq-panel .form-control {
+        border-radius: 10px; border-color: var(--dd-border-strong, #d5d9e0); background-color: var(--dd-surface, #fff);
+    }
+    .rq-panel .form-select:focus, .rq-panel .form-control:focus {
+        border-color: var(--dd-accent, #14a597); box-shadow: 0 0 0 3px var(--dd-accent-100, #d5f3ee);
+    }
+    .rq-panel label { color: var(--dd-ink-2, #334155); }
+    .rq-btn { border-radius: 10px; font-weight: 600; padding: .55rem 1rem; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; transition: background .15s, border-color .15s, box-shadow .15s; }
+    .rq-btn-primary { background: var(--dd-accent-600, #0f8a7e); border: 1px solid var(--dd-accent-700, #0c6f66); color: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+    .rq-btn-primary:hover { background: var(--dd-accent-700, #0c6f66); color: #fff; }
+    .rq-btn-secondary { background: var(--dd-surface, #fff); border: 1px solid var(--dd-border-strong, #d5d9e0); color: var(--dd-ink-2, #334155); }
+    .rq-btn-secondary:hover { background: var(--dd-neutral-bg, #f1f3f6); color: var(--dd-ink, #0f172a); }
+    .rq-btn-quiet { background: transparent; border: 1px solid transparent; color: var(--dd-muted, #64748b); font-weight: 500; }
+    .rq-btn-quiet:hover { background: var(--dd-neutral-bg, #f1f3f6); color: var(--dd-ink, #0f172a); }
+    .rq-btn:focus-visible { outline: 2px solid var(--dd-accent, #14a597); outline-offset: 2px; }
+
+    .rq-empty {
+        text-align: center; padding: 4rem 1.5rem; background: var(--dd-surface, #fff);
+        border: 1px dashed var(--dd-border-strong, #d5d9e0); border-radius: var(--dd-radius-lg, 14px);
+    }
+    .rq-empty-icon {
+        width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 1rem;
+        display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
+        background: var(--dd-accent-50, #effaf8); color: var(--dd-accent-600, #0f8a7e);
+    }
+    .rq-empty h2 { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.01em; margin: 0 0 .3rem; color: var(--dd-ink, #0f172a); }
+    .rq-empty p { color: var(--dd-muted, #64748b); margin: 0; font-size: .9rem; }
+
+    @media (max-width: 575.98px) { .rq-fields { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .rq-card, .rq-btn, .rq-seg a, .rq-link-btn i { transition: none; } }
+</style>
+
 <div class="page-header d-flex justify-content-between align-items-start">
     <div>
         <h1>
-            <i class="bi bi-forward me-2"></i>Forwarded Requests
+            Forwarded Requests
             {% if flagged %}
-                <span class="badge bg-warning text-dark ms-2">{{ flagged | length }}</span>
+                <span class="rq-count">{{ flagged | length }}</span>
             {% endif %}
         </h1>
-        <p class="text-muted mb-0">
+        <p class="rq-lead">
             Requests that were forwarded to the consultant email — sender not approved,
             uncertain file match, or low AI confidence. These have already been emailed to your
             consultant; mark them as handled once resolved.
@@ -19,114 +157,93 @@
 </div>
 
 {% if assignees %}
-<div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
-    <span class="text-muted small fw-medium">Filter by assignee:</span>
-    <a href="{{ url_for('dashboard.review') }}"
-       class="btn btn-sm {% if not assignee %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
-        All
-    </a>
-    {% for a in assignees %}
-    <a href="{{ url_for('dashboard.review', assignee=a) }}"
-       class="btn btn-sm {% if assignee == a %}btn-primary{% else %}btn-outline-primary{% endif %}">
-        {{ a }}
-    </a>
-    {% endfor %}
+<div class="rq-filter">
+    <span class="rq-micro me-1">Assignee</span>
+    <div class="rq-seg" role="group" aria-label="Filter by assignee">
+        <a href="{{ url_for('dashboard.review') }}" class="{% if not assignee %}active{% endif %}"
+           {% if not assignee %}aria-current="true"{% endif %}>All</a>
+        {% for a in assignees %}
+        <a href="{{ url_for('dashboard.review', assignee=a) }}" class="{% if assignee == a %}active{% endif %}"
+           {% if assignee == a %}aria-current="true"{% endif %}>{{ a }}</a>
+        {% endfor %}
+    </div>
 </div>
 {% endif %}
 
 {% if flagged %}
     {% for req in flagged %}
-    <div class="card border-0 shadow-sm mb-3">
-        <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
-            <div>
-                <span class="fw-semibold">
-                    <i class="bi bi-envelope me-2 text-muted"></i>{{ req.sender_email }}
-                </span>
-                <span class="text-muted small ms-3">
+    <div class="rq-card">
+        <div class="rq-head">
+            <div class="rq-sender">
+                <span class="rq-avatar" aria-hidden="true">{{ (req.sender_email or '?')[:1] }}</span>
+                <span class="rq-sender-name">{{ req.sender_email }}</span>
+                <span class="rq-age">
                     {{ req.received_at[:16] | replace('T', ' ') if req.received_at else '' }}
                 </span>
                 {% if req.assigned_to %}
-                <span class="badge bg-info text-dark ms-2">
-                    <i class="bi bi-person me-1"></i>{{ req.assigned_to }}
+                <span class="rq-assignee">
+                    <i class="bi bi-person"></i>{{ req.assigned_to }}
                 </span>
                 {% endif %}
             </div>
-            <span class="badge badge-{{ req.status }} rounded-pill px-2 py-1">
+            <span class="rq-status {% if req.status == 'flagged' %}is-flagged{% endif %}">
                 {{ req.status | replace('_', ' ') | title }}
             </span>
         </div>
 
-        <div class="card-body">
-            <div class="row">
+        <div class="rq-body">
+            <div class="row g-4">
 
                 <!-- Left: request details -->
-                <div class="col-md-7">
+                <div class="col-lg-7">
 
-                    <!-- Subject line -->
                     {% if req.subject %}
-                    <p class="mb-2">
-                        <span class="text-muted small fw-medium">Subject:</span><br>
-                        {{ req.subject }}
-                    </p>
+                    <h2 class="rq-subject">{{ req.subject }}</h2>
                     {% endif %}
 
-                    <!-- What Claude understood -->
                     {% if req.parse_summary %}
-                    <div class="alert alert-light border mb-3 py-2 px-3">
-                        <span class="text-muted small fw-medium">
-                            <i class="bi bi-robot me-1"></i>AI parsed this as:
-                        </span><br>
+                    <div class="rq-summary">
+                        <span class="rq-micro"><i class="bi bi-stars me-1"></i>AI parsed this as</span>
                         {{ req.parse_summary }}
                     </div>
                     {% endif %}
 
-                    <!-- Parsed fields -->
-                    <div class="row g-2 mb-3">
-                        <div class="col-sm-6">
-                            <div class="border rounded p-2 bg-light">
-                                <div class="text-muted small">Fund</div>
-                                <div class="fw-medium">{{ req.parsed_fund or '—' }}</div>
-                            </div>
+                    <div class="rq-fields">
+                        <div class="rq-field">
+                            <div class="rq-micro">Fund</div>
+                            <div class="rq-field-val">{{ req.parsed_fund or '—' }}</div>
                         </div>
-                        <div class="col-sm-6">
-                            <div class="border rounded p-2 bg-light">
-                                <div class="text-muted small">Vehicle</div>
-                                <div class="fw-medium">{{ req.parsed_vehicle or '—' }}</div>
-                            </div>
+                        <div class="rq-field">
+                            <div class="rq-micro">Vehicle</div>
+                            <div class="rq-field-val">{{ req.parsed_vehicle or '—' }}</div>
                         </div>
-                        <div class="col-sm-6">
-                            <div class="border rounded p-2 bg-light">
-                                <div class="text-muted small">Data Type</div>
-                                <div class="fw-medium">
-                                    {{ (req.parsed_data_type or '—') | replace('_', ' ') | title }}
-                                </div>
-                            </div>
+                        <div class="rq-field">
+                            <div class="rq-micro">Data Type</div>
+                            <div class="rq-field-val">{{ (req.parsed_data_type or '—') | replace('_', ' ') | title }}</div>
                         </div>
-                        <div class="col-sm-6">
-                            <div class="border rounded p-2 bg-light">
-                                <div class="text-muted small">Time Period</div>
-                                <div class="fw-medium">{{ req.parsed_period or '—' }}</div>
-                            </div>
+                        <div class="rq-field">
+                            <div class="rq-micro">Time Period</div>
+                            <div class="rq-field-val">{{ req.parsed_period or '—' }}</div>
                         </div>
                     </div>
 
-                    <!-- Why it was flagged -->
-                    <div class="alert alert-warning border-warning py-2 px-3 mb-2">
-                        <i class="bi bi-exclamation-triangle me-1"></i>
-                        <strong>Flagged reason:</strong>
-                        {{ req.flag_reason or 'Unknown reason.' }}
+                    <div class="rq-callout" role="note">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <div>
+                            <strong>Flagged reason:</strong>
+                            {{ req.flag_reason or 'Unknown reason.' }}
+                        </div>
                     </div>
 
-                    <!-- Email body (collapsible) -->
                     {% if req.body %}
-                    <div class="mb-0">
-                        <button class="btn btn-sm btn-outline-secondary" type="button"
+                    <div>
+                        <button class="rq-link-btn collapsed" type="button"
                                 data-bs-toggle="collapse"
                                 data-bs-target="#body-{{ req.id }}">
-                            <i class="bi bi-chevron-down me-1"></i>Show original email
+                            <i class="bi bi-chevron-down"></i>Show original email
                         </button>
-                        <div class="collapse mt-2" id="body-{{ req.id }}">
-                            <pre class="border rounded p-3 bg-light small text-wrap">{{ req.body[:2000] }}{% if req.body | length > 2000 %}…{% endif %}</pre>
+                        <div class="collapse" id="body-{{ req.id }}">
+                            <pre class="rq-email">{{ req.body[:2000] }}{% if req.body | length > 2000 %}…{% endif %}</pre>
                         </div>
                     </div>
                     {% endif %}
@@ -134,14 +251,14 @@
                 </div>
 
                 <!-- Right: actions -->
-                <div class="col-md-5">
-                    <div class="card border bg-light h-100">
-                        <div class="card-body">
-                            {% if req.status in ('forwarded', 'flagged') %}
-                            {% set alts = req.candidates | fromjson %}
-                            {% if req.matched_file_id or alts %}
-                            <h6 class="fw-semibold mb-2">Send a File to the Requester</h6>
-                            <p class="text-muted small mb-2">
+                <div class="col-lg-5">
+                    <div class="rq-panel">
+                        {% if req.status in ('forwarded', 'flagged') %}
+                        {% set alts = req.candidates | fromjson %}
+                        {% if req.matched_file_id or alts %}
+                        <div class="rq-section">
+                            <h3 class="rq-section-title">Send a File to the Requester</h3>
+                            <p class="rq-section-help">
                                 You decide: pick the correct file and it is emailed to the sender, and this request is closed.
                             </p>
                             <form method="POST" action="{{ url_for('dashboard.send_file_action', request_id=req.id) }}"
@@ -154,16 +271,17 @@
                                     <option value="{{ c.id }}">{{ c.filename }} ({{ c.time_period or 'no period' }}, score {{ c.score }})</option>
                                     {% endfor %}
                                 </select>
-                                <button type="submit" class="btn btn-primary w-100">
-                                    <i class="bi bi-send me-2"></i>Approve &amp; Send
+                                <button type="submit" class="btn rq-btn rq-btn-primary">
+                                    <i class="bi bi-send"></i>Approve &amp; Send
                                 </button>
                             </form>
-                            <hr class="my-3">
-                            {% endif %}
-                            {% endif %}
+                        </div>
+                        {% endif %}
+                        {% endif %}
 
-                            <h6 class="fw-semibold mb-3">Mark as Handled</h6>
-                            <p class="text-muted small mb-3">
+                        <div class="rq-section">
+                            <h3 class="rq-section-title">Mark as Handled</h3>
+                            <p class="rq-section-help">
                                 After you've dealt with this request manually
                                 (e.g. emailed the consultant directly, or confirmed it's
                                 not actionable), mark it as handled here to remove it
@@ -190,27 +308,28 @@
                                         <option value="not_actionable">Not a data request</option>
                                     </select>
                                 </div>
-                                <button type="submit" class="btn btn-success w-100">
-                                    <i class="bi bi-check-circle me-2"></i>Mark as Handled
+                                <button type="submit" class="btn rq-btn rq-btn-secondary">
+                                    <i class="bi bi-check-circle"></i>Mark as Handled
                                 </button>
                             </form>
+                        </div>
 
-                            {% if req.status in ('forwarded', 'flagged') %}
-                            <hr class="my-3">
-                            <h6 class="fw-semibold mb-2">Re-process Request</h6>
-                            <p class="text-muted small mb-3">
+                        {% if req.status in ('forwarded', 'flagged') %}
+                        <div class="rq-section">
+                            <h3 class="rq-section-title">Re-process Request</h3>
+                            <p class="rq-section-help">
                                 If a new file has been uploaded since this was forwarded,
                                 re-run matching — the request may now be auto-fulfillable.
                             </p>
                             <form method="POST"
                                   action="{{ url_for('dashboard.reprocess_request', request_id=req.id) }}"
                                   onsubmit="return confirm('Re-run file matching for this request? If a match is found and all criteria are met, the sender will receive the file automatically.')">
-                                <button type="submit" class="btn btn-outline-secondary w-100">
-                                    <i class="bi bi-arrow-repeat me-2"></i>Re-process Request
+                                <button type="submit" class="btn rq-btn rq-btn-quiet">
+                                    <i class="bi bi-arrow-repeat"></i>Re-process Request
                                 </button>
                             </form>
-                            {% endif %}
                         </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -220,12 +339,10 @@
     {% endfor %}
 
 {% else %}
-    <div class="card border-0 shadow-sm">
-        <div class="card-body text-center py-5 text-muted">
-            <i class="bi bi-check-all fs-1 d-block mb-2 opacity-25"></i>
-            <h5 class="fw-semibold">Queue is empty</h5>
-            <p class="mb-0">No requests need your attention right now. Check back after new emails arrive.</p>
-        </div>
+    <div class="rq-empty">
+        <div class="rq-empty-icon"><i class="bi bi-check2-all"></i></div>
+        <h2>Queue is empty</h2>
+        <p>No requests need your attention right now. Check back after new emails arrive.</p>
     </div>
 {% endif %}
 

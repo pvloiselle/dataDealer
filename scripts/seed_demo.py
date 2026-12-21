@@ -219,6 +219,12 @@ def seed_outreach(cr1, cr2, demo_consultant):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reset", action="store_true", help="wipe the demo database and uploaded files first")
+    ap.add_argument("--sample-history", action="store_true",
+                    help="also invent 12 past requests and 8 outreach consultants (off by default, "
+                         "so the dashboard only shows real activity)")
+    ap.add_argument("--clear-activity", action="store_true",
+                    help="delete all requests, outreach consultants and meeting notes from the demo "
+                         "database (keeps files, permissions, regions and logins), then exit")
     ap.add_argument("--mode", choices=routing.AUTO_SEND_MODES, default="on",
                     help="auto-send mode for the demo (default: on)")
     a = ap.parse_args()
@@ -230,6 +236,18 @@ def main():
     consultant, cr1, cr2 = need("DEMO_CONSULTANT_EMAIL"), need("DEMO_CR_EMAIL"), need("DEMO_CR_EMAIL2")
     password = need("DEMO_CR_PASSWORD")
     admin_email = need("ADMIN_EMAIL")
+
+    if a.clear_activity:
+        if not os.path.exists(db_path):
+            sys.exit("No demo database to clear.")
+        shutil.copy(db_path, db_path + ".bak")
+        conn = get_db()
+        for table in ("touchpoints", "consultants", "requests"):
+            conn.execute(f"DELETE FROM {table}")
+        conn.commit()
+        conn.close()
+        print(f"Cleared requests, outreach consultants and meeting notes. Backup: {db_path}.bak")
+        return
 
     if a.reset:
         if os.path.exists(db_path):
@@ -253,8 +271,9 @@ def main():
     print("Loading files and computing embeddings (first run may take a minute)...")
     cur, prev = seed_files()
     seed_permissions_and_profiles(consultant, admin_email)
-    seed_request_history(cr1, cr2)
-    seed_outreach(cr1, cr2, consultant)
+    if a.sample_history:
+        seed_request_history(cr1, cr2)
+        seed_outreach(cr1, cr2, consultant)
     set_setting("auto_send_mode", a.mode)
 
     print(f"\nDemo database ready: {db_path}")

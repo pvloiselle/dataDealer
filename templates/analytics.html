@@ -1,30 +1,94 @@
 {% extends "base.html" %}
 {% block title %}Analytics — DataDealer{% endblock %}
 {% block content %}
+{% set by_status = stats.by_status or {} %}
+{% set outcomes = stats.outcomes or {} %}
+{% set status_total = by_status.values()|sum %}
+{% set outcome_total = outcomes.values()|sum %}
+{% set status_max = (by_status.values()|list|max) if by_status else 0 %}
+{% set outcome_max = (outcomes.values()|list|max) if outcomes else 0 %}
+{% set tone = {'auto_fulfilled':'success','fulfilled':'success','sent':'success','reviewed':'info','pending':'warn','flagged':'danger','failed':'danger','correct':'success','good':'success','partial':'warn','wrong':'danger','incorrect':'danger','bad':'danger'} %}
+<style>
+.an-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.an-kpi{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));padding:20px 22px}
+.an-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600}
+.an-val{font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--dd-ink,#0f172a);font-variant-numeric:tabular-nums;line-height:1.15;margin-top:8px}
+.an-val small{font-size:15px;font-weight:500;color:var(--dd-muted,#64748b)}
+.an-val.bad{color:var(--dd-danger,#b42318)}
+.an-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.an-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));padding:22px}
+.an-card h2{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--dd-ink,#0f172a);margin:0 0 4px}
+.an-card .hint{color:var(--dd-muted,#64748b);font-size:12.5px;margin-bottom:18px}
+.an-row{margin-bottom:16px}
+.an-row:last-child{margin-bottom:0}
+.an-row-h{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;margin-bottom:6px;color:var(--dd-ink-2,#334155)}
+.an-row-h b{font-variant-numeric:tabular-nums;font-weight:600;color:var(--dd-ink,#0f172a)}
+.an-row-h span.p{color:var(--dd-muted,#64748b);font-size:12px;margin-left:8px;font-weight:400}
+.an-track{height:8px;border-radius:999px;background:var(--dd-neutral-bg,#f1f3f6);overflow:hidden}
+.an-fill{height:100%;border-radius:999px;background:var(--dd-accent,#14a597);transition:width .18s ease}
+.an-fill.success{background:var(--dd-success,#15803d)}
+.an-fill.warn{background:#d97706}
+.an-fill.danger{background:var(--dd-danger,#b42318)}
+.an-fill.info{background:var(--dd-info,#1d4ed8)}
+.an-empty{text-align:center;padding:28px 12px;color:var(--dd-muted,#64748b);font-size:14px}
+.an-empty .ic{width:42px;height:42px;border-radius:12px;background:var(--dd-accent-50,#effaf8);color:var(--dd-accent-600,#0f8a7e);display:inline-grid;place-items:center;font-size:19px;margin-bottom:10px}
+@media (max-width:991px){.an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.an-kpis,.an-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.an-fill{transition:none}}
+</style>
+
 <div class="page-header">
-    <h1><i class="bi bi-graph-up me-2"></i>Analytics</h1>
+    <h1>Analytics</h1>
     <p class="text-muted mb-0">How the system is performing. Automatic mail (out-of-office, bounces) is excluded.</p>
 </div>
-<div class="row g-3 mb-4">
-    <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body">
-        <div class="text-muted small">Requests</div><div class="fs-3 fw-semibold">{{ stats.total }}</div></div></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body">
-        <div class="text-muted small">Auto-send rate</div><div class="fs-3 fw-semibold">{{ stats.auto_send_rate }}%</div></div></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body">
-        <div class="text-muted small">Median time to resolve</div>
-        <div class="fs-3 fw-semibold">{{ stats.median_resolution_hours if stats.median_resolution_hours is not none else '—' }}{% if stats.median_resolution_hours is not none %} h{% endif %}</div></div></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body">
-        <div class="text-muted small">Overdue (&gt; {{ stats.sla_hours }}h)</div>
-        <div class="fs-3 fw-semibold {% if stats.overdue %}text-danger{% endif %}">{{ stats.overdue }}</div></div></div></div>
+
+<div class="an-kpis">
+    <div class="an-kpi">
+        <div class="an-label">Requests</div>
+        <div class="an-val">{{ stats.total }}</div>
+    </div>
+    <div class="an-kpi">
+        <div class="an-label">Auto-send rate</div>
+        <div class="an-val">{{ stats.auto_send_rate }}<small>%</small></div>
+    </div>
+    <div class="an-kpi">
+        <div class="an-label">Median time to resolve</div>
+        <div class="an-val">{{ stats.median_resolution_hours if stats.median_resolution_hours is not none else '—' }}{% if stats.median_resolution_hours is not none %} <small>h</small>{% endif %}</div>
+    </div>
+    <div class="an-kpi">
+        <div class="an-label">Overdue (&gt; {{ stats.sla_hours }}h)</div>
+        <div class="an-val {% if stats.overdue %}bad{% endif %}">{{ stats.overdue }}</div>
+    </div>
 </div>
-<div class="row g-3">
-    <div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-semibold">By status</div>
-        <table class="table table-sm mb-0"><tbody>
-        {% for st, n in stats.by_status.items() %}<tr><td>{{ st }}</td><td class="text-end">{{ n }}</td></tr>
-        {% else %}<tr><td class="text-muted">No requests yet.</td></tr>{% endfor %}</tbody></table></div></div>
-    <div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-semibold">Match quality (from reviewers)</div>
-        <table class="table table-sm mb-0"><tbody>
-        {% for o, n in stats.outcomes.items() %}<tr><td>{{ o }}</td><td class="text-end">{{ n }}</td></tr>
-        {% else %}<tr><td class="text-muted">No feedback recorded yet.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="an-grid">
+    <div class="an-card">
+        <h2>By status</h2>
+        <div class="hint">Where every request currently sits.</div>
+        {% if by_status %}
+        {% for st, n in by_status.items() %}
+        <div class="an-row">
+            <div class="an-row-h"><span>{{ st }}</span><span><b>{{ n }}</b><span class="p">{{ ((n * 100 / status_total)|round|int) if status_total else 0 }}%</span></span></div>
+            <div class="an-track"><div class="an-fill {{ tone.get(st, '') }}" style="width: {{ (n * 100 / status_max) if status_max else 0 }}%"></div></div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="an-empty"><div class="ic"><i class="bi bi-inbox"></i></div><div>No requests yet.</div></div>
+        {% endif %}
+    </div>
+    <div class="an-card">
+        <h2>Match quality (from reviewers)</h2>
+        <div class="hint">How reviewers rated the files we matched.</div>
+        {% if outcomes %}
+        {% for o, n in outcomes.items() %}
+        <div class="an-row">
+            <div class="an-row-h"><span>{{ o }}</span><span><b>{{ n }}</b><span class="p">{{ ((n * 100 / outcome_total)|round|int) if outcome_total else 0 }}%</span></span></div>
+            <div class="an-track"><div class="an-fill {{ tone.get(o, '') }}" style="width: {{ (n * 100 / outcome_max) if outcome_max else 0 }}%"></div></div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="an-empty"><div class="ic"><i class="bi bi-chat-square-text"></i></div><div>No feedback recorded yet.</div></div>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

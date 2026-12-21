@@ -2,18 +2,66 @@
 {% block title %}Config — DataDealer{% endblock %}
 
 {% block content %}
+<style>
+.cx-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));overflow:hidden;margin-bottom:24px}
+.cx-h{padding:16px 22px;border-bottom:1px solid var(--dd-border,#e6e8ec)}
+.cx-h h2{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--dd-ink,#0f172a);margin:0}
+.cx-h p{margin:2px 0 0;font-size:13px;color:var(--dd-muted,#64748b)}
+.cx-b{padding:20px 22px}
+.cx-card .form-label{font-size:12px;font-weight:500;color:var(--dd-ink-2,#334155);margin-bottom:5px}
+.cx-card .form-control,.cx-card .form-select{border-radius:var(--dd-radius,10px);border-color:var(--dd-border-strong,#d5d9e0)}
+.cx-card .form-control:focus,.cx-card .form-select:focus{border-color:var(--dd-accent,#14a597);box-shadow:0 0 0 3px rgba(20,165,151,.18)}
+.cx-btn{background:var(--dd-accent-600,#0f8a7e);border:1px solid var(--dd-accent-600,#0f8a7e);color:#fff;font-weight:500;border-radius:var(--dd-radius,10px);transition:background .15s}
+.cx-btn:hover{background:var(--dd-accent-700,#0c6f66);border-color:var(--dd-accent-700,#0c6f66);color:#fff}
+.cx-btn:focus-visible{outline:2px solid var(--dd-accent,#14a597);outline-offset:2px;color:#fff}
+.cx-table{width:100%;font-size:13px;border-collapse:collapse}
+.cx-table th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600;padding:10px 12px;background:#fafbfc;border-bottom:1px solid var(--dd-border,#e6e8ec);white-space:nowrap}
+.cx-table td{padding:12px;border-bottom:1px solid var(--dd-border,#e6e8ec);vertical-align:middle;color:var(--dd-ink-2,#334155)}
+.cx-table tbody tr:last-child td{border-bottom:0}
+.cx-table tbody tr:hover{background:#f9fafb}
+.cx-table-wrap{border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius,10px);overflow:hidden;margin-bottom:18px}
+.cx-chip{display:inline-block;font-size:12px;font-weight:500;border-radius:8px;padding:2px 8px;background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569);border:1px solid var(--dd-border,#e6e8ec)}
+.cx-chip.warn{background:var(--dd-warn-bg,#fff7e6);color:var(--dd-warn,#b45309);border-color:#f6dfb0}
+.cx-muted{color:var(--dd-muted,#64748b)}
+.cx-del{border:0;background:transparent;color:var(--dd-faint,#94a3b8);border-radius:8px;padding:4px 8px;transition:all .15s}
+.cx-del:hover,.cx-del:focus-visible{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
+.cx-empty{text-align:center;color:var(--dd-muted,#64748b);padding:28px 12px;font-size:13px}
+.cx-empty i{display:block;font-size:28px;color:var(--dd-faint,#94a3b8);margin-bottom:6px}
+.cx-hint{background:var(--dd-info-bg,#eff4ff);color:var(--dd-info,#1d4ed8);border-radius:var(--dd-radius,10px);padding:10px 14px;font-size:13px}
+@media (prefers-reduced-motion:reduce){.cx-card *{transition:none!important}}
+.cx-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+@media (max-width:767px){.cx-modes{grid-template-columns:1fr}}
+.cx-mode{border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius,10px);padding:14px 16px;background:var(--dd-surface,#fff);transition:all .15s;position:relative}
+.cx-mode .t{font-weight:600;font-size:14px;color:var(--dd-ink,#0f172a);display:flex;align-items:center;gap:8px}
+.cx-mode .d{font-size:12.5px;color:var(--dd-muted,#64748b);margin-top:6px;line-height:1.5}
+.cx-dot{width:8px;height:8px;border-radius:50%;background:var(--dd-faint,#94a3b8)}
+.cx-mode.off .cx-dot{background:var(--dd-neutral,#475569)}
+.cx-mode.shadow .cx-dot{background:var(--dd-warn,#b45309)}
+.cx-mode.on .cx-dot{background:var(--dd-success,#15803d)}
+.cx-mode.active{box-shadow:var(--dd-shadow-md,0 4px 12px rgba(15,23,42,.08))}
+.cx-mode.off.active{border-color:var(--dd-neutral,#475569);background:var(--dd-neutral-bg,#f1f3f6)}
+.cx-mode.shadow.active{border-color:var(--dd-warn,#b45309);background:var(--dd-warn-bg,#fff7e6)}
+.cx-mode.on.active{border-color:var(--dd-success,#15803d);background:var(--dd-success-bg,#ecfdf3)}
+.cx-cur{margin-left:auto;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--dd-ink-2,#334155)}
+</style>
 <div class="page-header">
-    <h1><i class="bi bi-gear me-2"></i>Configuration</h1>
+    <h1>Configuration</h1>
     <p class="text-muted mb-0">Configure CR team regions, assignments, and view known sender profiles.</p>
 </div>
 
 <!-- ── Auto-send mode ── -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0 fw-semibold"><i class="bi bi-send-check me-2"></i>Auto-send mode</h6>
-    </div>
-    <div class="card-body">
-        <p class="text-muted small">
+<div class="cx-card">
+    <div class="cx-h"><h2>Auto-send mode</h2></div>
+    <div class="cx-b">
+        <div class="cx-modes">
+            {% for m, desc in [('off','Every request is forwarded to a person. Nothing is sent automatically.'),('shadow','Every request is forwarded, with a note when it would have been auto-sent. The safe way to test.'),('on','Requests that pass every safety check are sent to the consultant automatically.')] %}
+            <div class="cx-mode {{ m }}{% if m == auto_send_mode %} active{% endif %}">
+                <div class="t"><span class="cx-dot"></span>{{ m|capitalize }}{% if m == auto_send_mode %}<span class="cx-cur">Current</span>{% endif %}</div>
+                <div class="d">{{ desc }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="cx-muted small visually-hidden">
             <strong>Off</strong>: every request is forwarded to a person.
             <strong>Shadow</strong> (default): every request is forwarded, but the email notes when it would have been auto-sent. Use this to test safely.
             <strong>On</strong>: requests that pass every safety check are sent to the consultant automatically.
@@ -25,27 +73,23 @@
                 <option value="{{ m }}" {% if m == auto_send_mode %}selected{% endif %}>{{ m|capitalize }}</option>
                 {% endfor %}
             </select>
-            <button class="btn btn-sm btn-primary" type="submit">Save</button>
+            <button class="btn btn-sm cx-btn px-3" type="submit">Save</button>
         </form>
     </div>
 </div>
 
 <!-- ── Section 1: CR Regions ── -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0 fw-semibold">
-            <i class="bi bi-globe me-2"></i>CR Regions
-        </h6>
-    </div>
-    <div class="card-body">
-        <p class="text-muted small mb-3">
+<div class="cx-card">
+    <div class="cx-h"><h2>CR Regions</h2></div>
+    <div class="cx-b">
+        <p class="cx-muted small mb-3">
             Define the regions used to route incoming requests to the correct CR team member.
             Once a sender replies with their region, it is saved permanently and they will never be asked again.
         </p>
 
         {% if regions %}
-        <table class="table table-hover table-sm mb-3 align-middle">
-            <thead class="table-light">
+        <div class="cx-table-wrap"><table class="cx-table">
+            <thead>
                 <tr>
                     <th>Region Name</th>
                     <th>Created</th>
@@ -61,7 +105,7 @@
                         <form method="POST"
                               action="{{ url_for('dashboard.config_remove_region', name=r.region_name) }}"
                               onsubmit="return confirm('Remove region \'{{ r.region_name }}\'? This will also remove all assignments for this region.');">
-                            <button type="submit" class="btn btn-sm btn-outline-danger border-0 py-0 px-1"
+                            <button type="submit" class="cx-del" aria-label="Remove"
                                     title="Remove region">
                                 <i class="bi bi-trash3"></i>
                             </button>
@@ -70,9 +114,9 @@
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
-        <div class="text-muted small mb-3">
+        <div class="cx-hint mb-3" style="background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)">
             <i class="bi bi-info-circle me-1"></i>
             No regions configured yet. Add a region below to enable CR routing.
         </div>
@@ -85,7 +129,7 @@
                 <input type="text" name="region_name" class="form-control form-control-sm"
                        placeholder="e.g. Northeast, West Coast, Midwest" required>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">
+            <button type="submit" class="btn cx-btn btn-sm">
                 <i class="bi bi-plus me-1"></i>Add
             </button>
         </form>
@@ -93,21 +137,17 @@
 </div>
 
 <!-- ── Section 2: CR Team Assignments ── -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0 fw-semibold">
-            <i class="bi bi-people me-2"></i>CR Team Assignments
-        </h6>
-    </div>
-    <div class="card-body">
-        <p class="text-muted small mb-3">
+<div class="cx-card">
+    <div class="cx-h"><h2>CR Team Assignments</h2></div>
+    <div class="cx-b">
+        <p class="cx-muted small mb-3">
             Assign CR team members to each region. Forwarded requests are routed to the member
             with the fewest outstanding (unresolved) requests at the time of receipt.
         </p>
 
         {% if assignments %}
-        <table class="table table-hover table-sm mb-3 align-middle">
-            <thead class="table-light">
+        <div class="cx-table-wrap"><table class="cx-table">
+            <thead>
                 <tr>
                     <th>Region</th>
                     <th>Member Name</th>
@@ -122,14 +162,14 @@
                 {% set member_load = member_loads | selectattr("member_email", "equalto", a.member_email) | first | default(None) %}
                 <tr>
                     <td>
-                        <span class="badge bg-light text-dark border">{{ a.region_name }}</span>
+                        <span class="cx-chip">{{ a.region_name }}</span>
                     </td>
                     <td class="fw-medium">{{ a.member_name }}</td>
                     <td class="text-muted small">{{ a.member_email }}</td>
                     <td>
                         {% if member_load is not none %}
                             {% set count = member_load.outstanding_count %}
-                            <span class="badge {% if count > 3 %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">
+                            <span class="cx-chip{% if count > 3 %} warn{% endif %}">
                                 {{ count }}
                             </span>
                         {% else %}
@@ -140,7 +180,7 @@
                         <form method="POST"
                               action="{{ url_for('dashboard.config_remove_assignment', assignment_id=a.id) }}"
                               onsubmit="return confirm('Remove {{ a.member_name }} from {{ a.region_name }}?');">
-                            <button type="submit" class="btn btn-sm btn-outline-danger border-0 py-0 px-1"
+                            <button type="submit" class="cx-del" aria-label="Remove"
                                     title="Remove assignment">
                                 <i class="bi bi-trash3"></i>
                             </button>
@@ -149,9 +189,9 @@
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
-        <div class="text-muted small mb-3">
+        <div class="cx-hint mb-3" style="background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)">
             <i class="bi bi-info-circle me-1"></i>
             No assignments yet.
         </div>
@@ -180,14 +220,14 @@
                            placeholder="jane.smith@firm.com" required>
                 </div>
                 <div class="col-md-1">
-                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                    <button type="submit" class="btn cx-btn btn-sm w-100">
                         <i class="bi bi-plus"></i>
                     </button>
                 </div>
             </div>
         </form>
         {% else %}
-        <div class="alert alert-info py-2 px-3 mb-0" style="font-size:0.875rem;">
+        <div class="cx-hint">
             <i class="bi bi-info-circle me-1"></i>
             Add at least one region above before assigning team members.
         </div>
@@ -196,21 +236,17 @@
 </div>
 
 <!-- ── Section 3: Sender Profiles ── -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0 fw-semibold">
-            <i class="bi bi-person-lines-fill me-2"></i>Known Sender Profiles
-        </h6>
-    </div>
-    <div class="card-body">
-        <p class="text-muted small mb-3">
+<div class="cx-card">
+    <div class="cx-h"><h2>Known Sender Profiles</h2></div>
+    <div class="cx-b">
+        <p class="cx-muted small mb-3">
             Once a sender replies to the region clarification email, their region is saved here permanently.
             They will not be asked again on future requests.
         </p>
 
         {% if sender_profiles %}
-        <table class="table table-hover table-sm mb-0 align-middle">
-            <thead class="table-light">
+        <div class="cx-table-wrap" style="margin-bottom:0"><table class="cx-table">
+            <thead>
                 <tr>
                     <th>Email</th>
                     <th>Region</th>
@@ -222,16 +258,16 @@
                 <tr>
                     <td class="fw-medium">{{ sp.email_address }}</td>
                     <td>
-                        <span class="badge bg-light text-dark border">{{ sp.region_name }}</span>
+                        <span class="cx-chip">{{ sp.region_name }}</span>
                     </td>
                     <td class="text-muted small">{{ sp.created_date[:10] if sp.created_date else '—' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
-        <div class="text-center text-muted py-4">
-            <i class="bi bi-person-x fs-1 d-block mb-2 opacity-25"></i>
+        <div class="cx-empty">
+            <i class="bi bi-person-x"></i>
             No sender profiles yet. Profiles are created automatically when senders reply to the region clarification email.
         </div>
         {% endif %}

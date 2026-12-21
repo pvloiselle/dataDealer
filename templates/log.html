@@ -2,59 +2,143 @@
 {% block title %}Request Log — DataDealer{% endblock %}
 
 {% block content %}
+<style>
+    .lg-lead { color: var(--dd-muted, #64748b); margin: .35rem 0 0; font-size: .9rem; }
+    .lg-toolbar {
+        display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem;
+    }
+    .lg-toolbar .form-control, .lg-toolbar .form-select {
+        border-radius: 10px; border-color: var(--dd-border-strong, #d5d9e0); background-color: var(--dd-surface, #fff);
+        height: 36px; font-size: .875rem;
+    }
+    .lg-toolbar .form-control:focus, .lg-toolbar .form-select:focus {
+        border-color: var(--dd-accent, #14a597); box-shadow: 0 0 0 3px var(--dd-accent-100, #d5f3ee);
+    }
+    .lg-search { position: relative; flex: 1 1 240px; max-width: 320px; }
+    .lg-search i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--dd-faint, #94a3b8); pointer-events: none; }
+    .lg-search input { padding-left: 2rem; width: 100%; max-width: none !important; }
+    .lg-btn {
+        display: inline-flex; align-items: center; gap: .4rem; height: 36px; padding: 0 .9rem;
+        border-radius: 10px; font-size: .875rem; font-weight: 600; text-decoration: none; cursor: pointer;
+        transition: background .15s, border-color .15s, box-shadow .15s;
+    }
+    .lg-btn:focus-visible { outline: 2px solid var(--dd-accent, #14a597); outline-offset: 2px; }
+    .lg-btn-primary { background: var(--dd-accent-600, #0f8a7e); border: 1px solid var(--dd-accent-700, #0c6f66); color: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+    .lg-btn-primary:hover { background: var(--dd-accent-700, #0c6f66); color: #fff; }
+    .lg-btn-ghost { background: var(--dd-surface, #fff); border: 1px solid var(--dd-border-strong, #d5d9e0); color: var(--dd-ink-2, #334155); }
+    .lg-btn-ghost:hover { background: var(--dd-neutral-bg, #f1f3f6); color: var(--dd-ink, #0f172a); }
+    .lg-btn-sm { height: 30px; padding: 0 .7rem; font-size: .8125rem; border-radius: 8px; }
+    .lg-count { margin-left: auto; color: var(--dd-muted, #64748b); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+
+    .log-tab-bar {
+        background: var(--dd-neutral-bg, #f1f3f6); border-radius: 10px; padding: 3px;
+        display: inline-flex; flex-wrap: wrap; gap: 2px; margin-bottom: 1rem;
+    }
+    .log-tab-bar .nav-link {
+        color: var(--dd-muted, #64748b); font-size: .8125rem; font-weight: 500;
+        padding: .35rem .9rem; border-radius: 8px; border: none; background: transparent;
+        transition: background .15s, color .15s, box-shadow .15s; line-height: 1.5;
+    }
+    .log-tab-bar .nav-link:hover { color: var(--dd-ink, #0f172a); background: rgba(255,255,255,.6); }
+    .log-tab-bar .nav-link.active {
+        background: var(--dd-surface, #fff); color: var(--dd-ink, #0f172a);
+        box-shadow: 0 1px 2px rgba(15,23,42,.08), 0 0 0 1px var(--dd-border, #e6e8ec);
+    }
+    .log-tab-bar .nav-link:focus-visible { outline: 2px solid var(--dd-accent, #14a597); outline-offset: 2px; }
+
+    .lg-card {
+        background: var(--dd-surface, #fff); border: 1px solid var(--dd-border, #e6e8ec);
+        border-radius: var(--dd-radius-lg, 14px); overflow: hidden;
+        box-shadow: var(--dd-shadow-sm, 0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.04));
+    }
+    .lg-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .875rem; }
+    .lg-table thead th {
+        background: var(--dd-bg, #f6f7f9); color: var(--dd-muted, #64748b);
+        font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+        padding: .7rem .85rem; border-bottom: 1px solid var(--dd-border, #e6e8ec); white-space: nowrap;
+    }
+    .lg-table tbody td { padding: .8rem .85rem; border-bottom: 1px solid var(--dd-border, #e6e8ec); vertical-align: middle; color: var(--dd-ink-2, #334155); }
+    .lg-table tbody tr.lg-main { transition: background .12s; }
+    .lg-table tbody tr.lg-main:hover { background: var(--dd-accent-50, #effaf8); }
+    .lg-table tbody tr:last-child td { border-bottom: 0; }
+    .lg-id { color: var(--dd-faint, #94a3b8); font-variant-numeric: tabular-nums; }
+    .lg-sender { max-width: 200px; font-weight: 500; color: var(--dd-ink, #0f172a); }
+    .lg-summary { color: var(--dd-muted, #64748b); }
+    .lg-sub { display: block; color: var(--dd-faint, #94a3b8); font-size: .75rem; }
+    .lg-date { color: var(--dd-muted, #64748b); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .lg-file { display: inline-flex; align-items: center; gap: .35rem; max-width: 220px; }
+    .lg-file i.ok { color: var(--dd-success, #15803d); }
+    .lg-file i.draft { color: var(--dd-info, #1d4ed8); }
+    .lg-muted { color: var(--dd-faint, #94a3b8); }
+
+    .lg-pill {
+        display: inline-flex; align-items: center; gap: .35rem; padding: .18rem .65rem; border-radius: 999px;
+        font-size: .75rem; font-weight: 600; white-space: nowrap;
+        background: var(--dd-neutral-bg, #f1f3f6); color: var(--dd-neutral, #475569);
+    }
+    .lg-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+    .lg-pill.s-auto_sent { background: var(--dd-success-bg, #ecfdf3); color: var(--dd-success, #15803d); }
+    .lg-pill.s-forwarded { background: var(--dd-warn-bg, #fff7e6); color: var(--dd-warn, #b45309); }
+    .lg-pill.s-pending_clarification { background: var(--dd-violet-bg, #f4f0ff); color: var(--dd-violet, #6d28d9); }
+    .lg-pill.s-reviewed { background: var(--dd-info-bg, #eff4ff); color: var(--dd-info, #1d4ed8); }
+    .lg-pill.s-ignored { background: var(--dd-neutral-bg, #f1f3f6); color: var(--dd-neutral, #475569); }
+
+    .lg-toggle {
+        width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent;
+        color: var(--dd-muted, #64748b); display: inline-flex; align-items: center; justify-content: center;
+        transition: background .15s, color .15s;
+    }
+    .lg-toggle:hover { background: var(--dd-neutral-bg, #f1f3f6); color: var(--dd-ink, #0f172a); }
+    .lg-toggle:focus-visible { outline: 2px solid var(--dd-accent, #14a597); outline-offset: 1px; }
+    .lg-toggle i { transition: transform .18s ease; }
+    .lg-toggle:not(.collapsed) i { transform: rotate(180deg); }
+
+    .lg-detail { background: var(--dd-bg, #f6f7f9); border-bottom: 1px solid var(--dd-border, #e6e8ec); padding: 1.1rem 1.25rem; }
+    .lg-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; color: var(--dd-muted, #64748b); margin-bottom: .25rem; display: block; }
+    .lg-detail code { background: var(--dd-surface, #fff); border: 1px solid var(--dd-border, #e6e8ec); border-radius: 6px; padding: .1rem .4rem; color: var(--dd-ink-2, #334155); font-size: .8125rem; }
+    .lg-preview { background: var(--dd-surface, #fff); border: 1px solid var(--dd-border, #e6e8ec); border-radius: 10px; padding: 1rem; font-size: .8125rem; }
+    .lg-preview pre { background: var(--dd-bg, #f6f7f9); border: 1px solid var(--dd-border, #e6e8ec); border-radius: 8px; }
+
+    .lg-pager { display: flex; gap: .5rem; justify-content: center; padding: 1rem; border-top: 1px solid var(--dd-border, #e6e8ec); }
+
+    .lg-empty { text-align: center; padding: 4rem 1.5rem; color: var(--dd-muted, #64748b); }
+    .lg-empty-icon {
+        width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 1rem;
+        display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
+        background: var(--dd-accent-50, #effaf8); color: var(--dd-accent-600, #0f8a7e);
+    }
+    .lg-empty p { margin: 0; font-size: .9rem; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lg-btn, .log-tab-bar .nav-link, .lg-toggle, .lg-toggle i, .lg-table tbody tr.lg-main { transition: none; }
+    }
+</style>
+
 <div class="page-header">
-    <h1><i class="bi bi-journal-text me-2"></i>Request Log</h1>
-    <p class="text-muted mb-0">
+    <h1>Request Log</h1>
+    <p class="lg-lead">
         Complete audit trail of every email received and how it was handled.
     </p>
 </div>
 
-<form method="GET" class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width:280px"
-           placeholder="Search sender, subject, fund…">
-    <select name="status" class="form-select form-select-sm" style="max-width:190px">
+<form method="GET" class="lg-toolbar">
+    <div class="lg-search">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width:280px"
+               placeholder="Search sender, subject, fund…" aria-label="Search requests">
+    </div>
+    <select name="status" class="form-select form-select-sm" style="max-width:190px" aria-label="Filter by status">
         <option value="">All statuses</option>
         {% for st in ['auto_sent','forwarded','pending_clarification','reviewed','ignored'] %}
         <option value="{{ st }}" {% if st == status_filter %}selected{% endif %}>{{ st }}</option>
         {% endfor %}
     </select>
-    <button class="btn btn-sm btn-primary" type="submit">Search</button>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dashboard.log_export', q=q, status=status_filter) }}">
-        <i class="bi bi-download me-1"></i>Export CSV</a>
-    <span class="text-muted small ms-auto">{{ total }} request{{ '' if total == 1 else 's' }} · page {{ page }} of {{ pages }}</span>
+    <button class="lg-btn lg-btn-primary" type="submit">Search</button>
+    <a class="lg-btn lg-btn-ghost" href="{{ url_for('dashboard.log_export', q=q, status=status_filter) }}">
+        <i class="bi bi-download"></i>Export CSV</a>
+    <span class="lg-count">{{ total }} request{{ '' if total == 1 else 's' }} · page {{ page }} of {{ pages }}</span>
 </form>
 
-<!-- ── Status filter tabs (pill segment control) ── -->
-<style>
-    .log-tab-bar {
-        background: #eef2f7;
-        border-radius: 8px;
-        padding: 3px;
-        display: inline-flex;
-        gap: 2px;
-        margin-bottom: 1rem;
-    }
-    .log-tab-bar .nav-link {
-        color: #64748b;
-        font-size: 0.8125rem;
-        font-weight: 500;
-        padding: 0.35rem 0.875rem;
-        border-radius: 6px;
-        border: none;
-        background: transparent;
-        transition: background 0.1s, color 0.1s;
-        line-height: 1.5;
-    }
-    .log-tab-bar .nav-link:hover {
-        color: #1e293b;
-        background: rgba(255,255,255,0.6);
-    }
-    .log-tab-bar .nav-link.active {
-        background: #2563eb;
-        color: #ffffff;
-        box-shadow: 0 1px 3px rgba(37,99,235,0.25);
-    }
-</style>
 <div class="log-tab-bar nav" id="logTabs">
     <a class="nav-link active" id="tab-all" href="#" onclick="filterTable('all'); return false;">
         All <span class="ms-1 opacity-75">{{ requests | length }}</span>
@@ -72,151 +156,153 @@
 
 {% macro pager() %}
 {% if pages > 1 %}
-<nav class="d-flex gap-2 justify-content-center my-3">
-    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dashboard.log', q=q, status=status_filter, page=page-1) }}">&laquo; Previous</a>{% endif %}
-    {% if page < pages %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dashboard.log', q=q, status=status_filter, page=page+1) }}">Next &raquo;</a>{% endif %}
+<nav class="lg-pager" aria-label="Pagination">
+    {% if page > 1 %}<a class="lg-btn lg-btn-ghost lg-btn-sm" href="{{ url_for('dashboard.log', q=q, status=status_filter, page=page-1) }}"><i class="bi bi-chevron-left"></i>Previous</a>{% endif %}
+    {% if page < pages %}<a class="lg-btn lg-btn-ghost lg-btn-sm" href="{{ url_for('dashboard.log', q=q, status=status_filter, page=page+1) }}">Next<i class="bi bi-chevron-right"></i></a>{% endif %}
 </nav>
 {% endif %}
 {% endmacro %}
 
-<div class="card border-0 shadow-sm">
-    <div class="card-body p-0">
-        {% if requests %}
-            <table class="table table-hover mb-0 align-middle small" id="requestTable">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">#</th>
-                        <th>Sender</th>
-                        <th>AI Summary</th>
-                        <th>Fund</th>
-                        <th>Status</th>
-                        <th>Matched File</th>
-                        <th>Received</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for req in requests %}
-                    <tr class="log-row" data-status="{{ req.status }}">
-                        <td class="ps-3 text-muted">{{ req.id }}</td>
-                        <td>
-                            <span class="text-truncate d-inline-block" style="max-width: 180px;"
-                                  title="{{ req.sender_email }}">
-                                {{ req.sender_email }}
+<div class="lg-card">
+    {% if requests %}
+        <div class="table-responsive">
+        <table class="lg-table" id="requestTable">
+            <thead>
+                <tr>
+                    <th class="ps-4">#</th>
+                    <th>Sender</th>
+                    <th>AI Summary</th>
+                    <th>Fund</th>
+                    <th>Status</th>
+                    <th>Matched File</th>
+                    <th>Received</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in requests %}
+                <tr class="log-row lg-main" data-status="{{ req.status }}">
+                    <td class="ps-4 lg-id">{{ req.id }}</td>
+                    <td>
+                        <span class="text-truncate d-inline-block align-bottom lg-sender"
+                              title="{{ req.sender_email }}">
+                            {{ req.sender_email }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="lg-summary" title="{{ req.parse_summary or '' }}">
+                            {{ (req.parse_summary or req.subject or '—') | truncate(60) }}
+                        </span>
+                    </td>
+                    <td>
+                        {{ req.parsed_fund or '—' }}
+                        {% if req.parsed_vehicle %}
+                            <small class="lg-sub">{{ req.parsed_vehicle }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="lg-pill s-{{ req.status if req.status in ['auto_sent','forwarded','pending_clarification','reviewed','ignored'] else 'other' }}">
+                            {{ req.status | replace('_', ' ') | title }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if req.matched_filename %}
+                            <span class="lg-file text-truncate" title="{{ req.matched_filename }}">
+                                <i class="bi bi-file-earmark ok"></i>{{ req.matched_filename }}
                             </span>
-                        </td>
-                        <td>
-                            <span class="text-muted" title="{{ req.parse_summary or '' }}">
-                                {{ (req.parse_summary or req.subject or '—') | truncate(60) }}
+                        {% elif req.draft_id %}
+                            <span class="lg-file">
+                                <i class="bi bi-envelope draft"></i>Draft created
                             </span>
-                        </td>
-                        <td>
-                            {{ req.parsed_fund or '—' }}
-                            {% if req.parsed_vehicle %}
-                                <br><small class="text-muted">{{ req.parsed_vehicle }}</small>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <span class="badge badge-{{ req.status }} rounded-pill">
-                                {{ req.status | replace('_', ' ') | title }}
-                            </span>
-                        </td>
-                        <td>
-                            {% if req.matched_filename %}
-                                <i class="bi bi-file-earmark me-1 text-success"></i>
-                                {{ req.matched_filename }}
-                            {% elif req.draft_id %}
-                                <i class="bi bi-envelope me-1 text-primary"></i>
-                                Draft created
-        {% else %}
-                                <span class="text-muted">—</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-muted">
-                            {{ req.received_at[:16] | replace('T', ' ') if req.received_at else '—' }}
-                        </td>
-                        <td>
-                            <!-- Expandable detail row trigger -->
-                            <button class="btn btn-sm btn-outline-secondary border-0"
-                                    data-bs-toggle="collapse"
-                                    data-bs-target="#detail-{{ req.id }}"
-                                    title="Show details">
-                                <i class="bi bi-chevron-down"></i>
-                            </button>
-                        </td>
-                    </tr>
+                        {% else %}
+                            <span class="lg-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="lg-date">
+                        {{ req.received_at[:16] | replace('T', ' ') if req.received_at else '—' }}
+                    </td>
+                    <td class="pe-3">
+                        <!-- Expandable detail row trigger -->
+                        <button class="lg-toggle collapsed"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#detail-{{ req.id }}"
+                                title="Show details" aria-label="Show details">
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                    </td>
+                </tr>
 
-                    <!-- Expanded detail row -->
-                    <tr class="log-row" data-status="{{ req.status }}">
-                        <td colspan="8" class="p-0 border-0">
-                            <div class="collapse" id="detail-{{ req.id }}">
-                                <div class="bg-light border-top border-bottom p-3">
-                                    <div class="row g-3">
-                                        <div class="col-md-4">
-                                            <strong class="d-block text-muted small mb-1">Email Subject</strong>
-                                            {{ req.subject or '—' }}
-                                        </div>
-                                        <div class="col-md-4">
-                                            <strong class="d-block text-muted small mb-1">Flag Reason</strong>
-                                            {{ req.flag_reason or '—' }}
-                                        </div>
-                                        <div class="col-md-4">
-                                            <strong class="d-block text-muted small mb-1">Admin Notes</strong>
-                                            {{ req.notes or '—' }}
-                                        </div>
-                                        {% if req.draft_id %}
-                                        <div class="col-12">
-                                            <strong class="d-block text-muted small mb-1">Gmail Message ID</strong>
-                                            <code>{{ req.draft_id }}</code>
-                                            <button class="btn btn-sm btn-outline-primary border ms-2"
-                                                    onclick="loadEmailPreview({{ req.id }}, this)">
-                                                <i class="bi bi-envelope-open me-1"></i>View Sent Email
-                                            </button>
-                                        </div>
-                                        <div class="col-12" id="preview-{{ req.id }}" style="display:none;">
-                                            <div class="border rounded p-3 bg-white small">
-                                                <div id="preview-loading-{{ req.id }}" class="text-muted">
-                                                    <div class="spinner-border spinner-border-sm me-1" role="status"></div>
-                                                    Loading…
-                                                </div>
-                                                <div id="preview-content-{{ req.id }}" style="display:none;">
-                                                    <div class="mb-2">
-                                                        <span class="text-muted fw-medium">To:</span>
-                                                        <span id="preview-to-{{ req.id }}"></span>
-                                                    </div>
-                                                    <div class="mb-2">
-                                                        <span class="text-muted fw-medium">Subject:</span>
-                                                        <span id="preview-subject-{{ req.id }}"></span>
-                                                    </div>
-                                                    <div class="mb-2">
-                                                        <span class="text-muted fw-medium">Date:</span>
-                                                        <span id="preview-date-{{ req.id }}"></span>
-                                                    </div>
-                                                    <pre id="preview-body-{{ req.id }}"
-                                                         class="border rounded p-2 bg-light text-wrap mt-2"
-                                                         style="max-height:300px;overflow-y:auto;font-size:0.8rem;"></pre>
-                                                </div>
-                                                <div id="preview-error-{{ req.id }}" class="text-danger" style="display:none;"></div>
-                                            </div>
-                                        </div>
-                                        {% endif %}
+                <!-- Expanded detail row -->
+                <tr class="log-row" data-status="{{ req.status }}">
+                    <td colspan="8" class="p-0 border-0">
+                        <div class="collapse" id="detail-{{ req.id }}">
+                            <div class="lg-detail">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <span class="lg-label">Email Subject</span>
+                                        {{ req.subject or '—' }}
                                     </div>
+                                    <div class="col-md-4">
+                                        <span class="lg-label">Flag Reason</span>
+                                        {{ req.flag_reason or '—' }}
+                                    </div>
+                                    <div class="col-md-4">
+                                        <span class="lg-label">Admin Notes</span>
+                                        {{ req.notes or '—' }}
+                                    </div>
+                                    {% if req.draft_id %}
+                                    <div class="col-12">
+                                        <span class="lg-label">Gmail Message ID</span>
+                                        <code>{{ req.draft_id }}</code>
+                                        <button class="lg-btn lg-btn-ghost lg-btn-sm ms-2"
+                                                onclick="loadEmailPreview({{ req.id }}, this)">
+                                            <i class="bi bi-envelope-open me-1"></i>View Sent Email
+                                        </button>
+                                    </div>
+                                    <div class="col-12" id="preview-{{ req.id }}" style="display:none;">
+                                        <div class="lg-preview">
+                                            <div id="preview-loading-{{ req.id }}" class="text-muted">
+                                                <div class="spinner-border spinner-border-sm me-1" role="status"></div>
+                                                Loading…
+                                            </div>
+                                            <div id="preview-content-{{ req.id }}" style="display:none;">
+                                                <div class="mb-2">
+                                                    <span class="text-muted fw-medium">To:</span>
+                                                    <span id="preview-to-{{ req.id }}"></span>
+                                                </div>
+                                                <div class="mb-2">
+                                                    <span class="text-muted fw-medium">Subject:</span>
+                                                    <span id="preview-subject-{{ req.id }}"></span>
+                                                </div>
+                                                <div class="mb-2">
+                                                    <span class="text-muted fw-medium">Date:</span>
+                                                    <span id="preview-date-{{ req.id }}"></span>
+                                                </div>
+                                                <pre id="preview-body-{{ req.id }}"
+                                                     class="p-2 text-wrap mt-2"
+                                                     style="max-height:300px;overflow-y:auto;font-size:0.8rem;"></pre>
+                                            </div>
+                                            <div id="preview-error-{{ req.id }}" class="text-danger" style="display:none;"></div>
+                                        </div>
+                                    </div>
+                                    {% endif %}
                                 </div>
                             </div>
-                        </td>
-                    </tr>
+                        </div>
+                    </td>
+                </tr>
 
-                    {% endfor %}
-                </tbody>
-            </table>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
         {{ pager() }}
-        {% else %}
-            <div class="text-center text-muted py-5">
-                <i class="bi bi-inbox fs-1 d-block mb-2 opacity-25"></i>
-                No requests logged yet. Requests will appear here as emails arrive.
-            </div>
-        {% endif %}
-    </div>
+    {% else %}
+        <div class="lg-empty">
+            <div class="lg-empty-icon"><i class="bi bi-inbox"></i></div>
+            <p>No requests logged yet. Requests will appear here as emails arrive.</p>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}
 
@@ -237,7 +323,7 @@
         document.querySelectorAll('#logTabs .nav-link').forEach(tab => {
             tab.classList.remove('active');
         });
-        event.target.classList.add('active');
+        (event.currentTarget || event.target).classList.add('active');
 
         // Show/hide rows based on status
         document.querySelectorAll('.log-row').forEach(row => {

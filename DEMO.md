@@ -27,7 +27,13 @@ python scripts/preflight.py
 
 `preflight.py` must end with **READY**. It sends nothing. It checks the production settings, the demo data, the Gmail connection, Claude, the embedding model, and runs a real sample email through parsing, matching and the safety rules.
 
-> **Known problem found while building this:** the saved Gmail token was dead (`invalid_grant`). If your Google Cloud OAuth consent screen is in **Testing** mode, tokens expire after **7 days**, which would kill the demo. In Google Cloud Console go to *APIs & Services → OAuth consent screen* and publish the app to **Production** (for an internal-only inbox this needs no Google review), then run `reauthorize_gmail.py` again.
+> **Gmail token expiry (important):** while the Google Cloud app is in **Testing** mode, the Gmail login token expires after **7 days**. The old token was already dead (`invalid_grant`). We chose NOT to publish the app (that requires a privacy policy and other paperwork), so instead **refresh the token right before the demo**:
+>
+> ```bash
+> python scripts/reauthorize_gmail.py     # opens your browser; sign in as the DataDealer inbox
+> python scripts/preflight.py             # must say READY
+> ```
+> Do this the **day before** and again the **morning of** the demo. It takes about a minute. A token made today stops working around Dec 28.
 
 ## Starting the demo
 
@@ -61,15 +67,17 @@ Rehearse each email once beforehand. A factsheet request for the *public* mutual
 
 ```bash
 set -a; source demo/.env.demo; set +a
-python scripts/seed_demo.py --reset      # wipes ONLY the demo database and demo uploads
+python scripts/seed_demo.py --reset      # wipes ONLY the demo database and demo uploads, then reloads files/logins
+# add --sample-history to also invent past requests and outreach consultants (fictional, for a fuller-looking dashboard)
+python scripts/seed_demo.py --clear-activity   # keeps setup, deletes all requests and outreach records
 ```
 Emails already processed stay read in Gmail, so there is no cleanup there. Delete the replies if you like.
 
 ## Checklist
 
-- **Now:** setup above; publish the OAuth consent screen to Production; rehearse all 5 emails.
-- **Day before:** `preflight.py`; one full rehearsal; record a screen capture as a fallback.
-- **Morning of:** `preflight.py` again (it warns about stray unread mail, which would be processed on the first poll); close other apps; plug in the Mac; `caffeinate -i`.
+- **Now:** setup above; rehearse all 5 emails.
+- **Day before:** `reauthorize_gmail.py` then `preflight.py`; one full rehearsal; record a screen capture as a fallback.
+- **Morning of:** `reauthorize_gmail.py` and `preflight.py` again (it warns about stray unread mail, which would be processed on the first poll); close other apps; plug in the Mac; `caffeinate -i`.
 - **If Gmail breaks live:** the Request Log, Outreach, Analytics and Review Queue still work from the seeded data. Narrate from there.
 - **If a reply is slow:** the poll is every minute; wait for it, or run `python poll_now.py` in another terminal with the demo env loaded.
 

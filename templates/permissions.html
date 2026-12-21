@@ -2,8 +2,50 @@
 {% block title %}Permissions — DataDealer{% endblock %}
 
 {% block content %}
+<style>
+.pm-sec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600;margin:1.25rem 0 .75rem;padding-top:1rem;border-top:1px solid var(--dd-border,#e6e8ec)}
+.pm-sec:first-child{margin-top:0;padding-top:0;border-top:0}
+.pm-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));overflow:hidden}
+.pm-card-h{padding:14px 20px;border-bottom:1px solid var(--dd-border,#e6e8ec);display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--dd-ink,#0f172a);letter-spacing:-.01em}
+.pm-card-b{padding:20px}
+.pm-card .form-label{font-size:13px;font-weight:500;color:var(--dd-ink-2,#334155);margin-bottom:6px}
+.pm-card .form-text{font-size:12px;color:var(--dd-muted,#64748b)}
+.pm-card .form-control,.pm-card .form-select{border-radius:var(--dd-radius,10px);border-color:var(--dd-border-strong,#d5d9e0)}
+.pm-card .form-control:focus,.pm-card .form-select:focus{border-color:var(--dd-accent,#14a597);box-shadow:0 0 0 3px rgba(20,165,151,.18)}
+.pm-btn{background:var(--dd-accent-600,#0f8a7e);border:1px solid var(--dd-accent-600,#0f8a7e);color:#fff;font-weight:500;border-radius:var(--dd-radius,10px);padding:9px 14px;transition:background .15s}
+.pm-btn:hover{background:var(--dd-accent-700,#0c6f66);border-color:var(--dd-accent-700,#0c6f66);color:#fff}
+.pm-btn-ghost{background:var(--dd-surface,#fff);border:1px solid var(--dd-border-strong,#d5d9e0);color:var(--dd-ink-2,#334155);font-weight:500;border-radius:var(--dd-radius,10px);transition:background .15s}
+.pm-btn-ghost:hover{background:var(--dd-accent-50,#effaf8);color:var(--dd-accent-700,#0c6f66)}
+.pm-btn:focus-visible,.pm-btn-ghost:focus-visible{outline:2px solid var(--dd-accent,#14a597);outline-offset:2px}
+.pm-note{display:flex;gap:12px;background:var(--dd-warn-bg,#fff7e6);border:1px solid #f6dfb0;border-radius:var(--dd-radius-lg,14px);padding:14px 16px;color:var(--dd-ink-2,#334155);font-size:13px}
+.pm-note i{color:var(--dd-warn,#b45309);margin-top:2px}
+.pm-note strong{color:var(--dd-warn,#b45309)}
+.pm-count{font-size:12px;font-weight:600;background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569);border-radius:999px;padding:2px 9px;margin-left:8px}
+.pm-table{width:100%;font-size:13px;border-collapse:collapse}
+.pm-table th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600;padding:10px 12px;background:#fafbfc;border-bottom:1px solid var(--dd-border,#e6e8ec);white-space:nowrap}
+.pm-table td{padding:13px 12px;border-bottom:1px solid var(--dd-border,#e6e8ec);vertical-align:middle;color:var(--dd-ink-2,#334155)}
+.pm-table tbody tr:last-child td{border-bottom:0}
+.pm-table tbody tr{transition:background .12s}
+.pm-table tbody tr:hover{background:#f9fafb}
+.pm-email{font-weight:500;color:var(--dd-ink,#0f172a);word-break:break-all}
+.pm-chip{display:inline-block;font-size:12px;font-weight:500;border-radius:8px;padding:2px 8px;background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569);border:1px solid var(--dd-border,#e6e8ec);white-space:nowrap}
+.pm-all{font-size:12px;color:var(--dd-faint,#94a3b8)}
+.pm-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.pm-badge.domain{background:var(--dd-violet-bg,#f4f0ff);color:var(--dd-violet,#6d28d9)}
+.pm-badge.exp-ok{background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)}
+.pm-badge.exp-soon{background:var(--dd-warn-bg,#fff7e6);color:var(--dd-warn,#b45309)}
+.pm-badge.exp-expired{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
+.pm-revoke{display:flex;align-items:center;gap:4px}
+.pm-revoke input{width:150px;font-size:12px;border-radius:8px;border:1px solid transparent;background:transparent;transition:all .15s}
+.pm-revoke input:hover,.pm-revoke input:focus{background:#fff;border-color:var(--dd-border-strong,#d5d9e0)}
+.pm-revoke button{border:0;background:transparent;color:var(--dd-faint,#94a3b8);border-radius:8px;padding:4px 8px;transition:all .15s}
+.pm-revoke button:hover,.pm-revoke button:focus-visible{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
+.pm-empty{text-align:center;padding:56px 20px;color:var(--dd-muted,#64748b)}
+.pm-empty i{font-size:32px;color:var(--dd-faint,#94a3b8);display:block;margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){.pm-card *,.pm-table *{transition:none!important}}
+</style>
 <div class="page-header">
-    <h1><i class="bi bi-shield-check me-2"></i>Permissions</h1>
+    <h1>Permissions</h1>
     <p class="text-muted mb-0">
         Control which consultants can receive automatic responses for which funds.
         <strong>Only email addresses listed here will be auto-fulfilled.</strong>
@@ -14,15 +56,12 @@
 
     <!-- ── Add permission form (left) ── -->
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold">
-                    <i class="bi bi-plus-circle me-2"></i>Add Approval
-                </h6>
-            </div>
-            <div class="card-body">
+        <div class="pm-card">
+            <div class="pm-card-h"><span>Add approval</span></div>
+            <div class="pm-card-b">
                 <form method="POST" action="{{ url_for('dashboard.add_permission') }}">
 
+                    <div class="pm-sec">Who</div>
                     <div class="mb-3">
                         <label for="email_address" class="form-label fw-medium">
                             Consultant Email <span class="text-danger">*</span>
@@ -46,6 +85,7 @@
                         <div class="form-text">Leave blank to approve across all firms.</div>
                     </div>
 
+                    <div class="pm-sec">What</div>
                     <div class="mb-3">
                         <label for="fund_name" class="form-label fw-medium">
                             Fund <span class="text-danger">*</span>
@@ -101,6 +141,7 @@
                         <div class="form-text">Leave as "All share classes" for a blanket approval.</div>
                     </div>
 
+                    <div class="pm-sec">Terms</div>
                     <div class="mb-3">
                         <label for="expires_at" class="form-label fw-medium">Expires (optional)</label>
                         <input type="date" id="expires_at" name="expires_at" class="form-control">
@@ -118,52 +159,48 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-success w-100">
-                        <i class="bi bi-plus-circle me-2"></i>Add Permission
+                    <button type="submit" class="btn pm-btn w-100">
+                        Add permission
                     </button>
                 </form>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm mt-3">
-            <div class="card-body">
-                <h6 class="fw-semibold"><i class="bi bi-upload me-2"></i>Bulk import (CSV)</h6>
+        <div class="pm-card mt-3">
+            <div class="pm-card-b">
+                <h6 class="fw-semibold" style="letter-spacing:-.01em">Bulk import (CSV)</h6>
                 <p class="text-muted small mb-2">Header: <code>email,firm,fund,vehicle,share_class,expires_at</code>.
                 Use <code>@firm.com</code> as the email to approve a whole domain.</p>
                 <form method="POST" action="{{ url_for('dashboard.import_permissions') }}" enctype="multipart/form-data">
                     <input type="file" name="csv_file" accept=".csv" class="form-control form-control-sm mb-2" required>
-                    <button class="btn btn-sm btn-outline-primary w-100" type="submit">Import</button>
+                    <button class="btn btn-sm pm-btn-ghost w-100" type="submit">Import</button>
                 </form>
             </div>
         </div>
 
         <!-- Safety notice -->
-        <div class="alert alert-warning border-0 shadow-sm mt-3" role="alert">
-            <h6 class="alert-heading fw-semibold">
-                <i class="bi bi-exclamation-triangle me-2"></i>Safety Reminder
-            </h6>
-            <p class="small mb-0">
+        <div class="pm-note mt-3" role="note">
+            <i class="bi bi-exclamation-triangle"></i>
+            <div><strong>Safety reminder.</strong>
+            <p class="mb-0 mt-1">
                 Consultants <strong>not</strong> on this list will never receive automatic
                 responses. Their requests will always appear in the
                 <a href="{{ url_for('dashboard.review') }}">Review Queue</a>
                 for manual handling.
-            </p>
+            </p></div>
         </div>
     </div>
 
     <!-- ── Current permissions table (right) ── -->
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
-                <h6 class="mb-0 fw-semibold">
-                    <i class="bi bi-table me-2"></i>Approved Consultants
-                    <span class="badge bg-secondary ms-2">{{ permissions | length }}</span>
-                </h6>
+        <div class="pm-card">
+            <div class="pm-card-h">
+                <span>Approved consultants<span class="pm-count">{{ permissions | length }}</span></span>
             </div>
-            <div class="card-body p-0">
+            <div class="p-0">
                 {% if permissions %}
-                    <table class="table table-hover mb-0 align-middle">
-                        <thead class="table-light">
+                    <div class="table-responsive"><table class="pm-table">
+                        <thead>
                             <tr>
                                 <th class="ps-3">Email Address</th>
                                 <th>Firm</th>
@@ -179,28 +216,33 @@
                             {% for perm in permissions %}
                             <tr>
                                 <td class="ps-3">
-                                    <i class="bi bi-person-check me-1 text-success"></i>
-                                    {{ perm.email_address }}
+                                    <span class="pm-email">{{ perm.email_address }}</span>
+                                    {% if perm.email_address and perm.email_address.startswith('@') %}
+                                        <span class="pm-badge domain" title="Applies to every address at this domain">Domain</span>
+                                    {% endif %}
+                                    {% if perm.expires_at %}
+                                        <div class="mt-1"><span class="pm-badge exp-ok" data-expires="{{ perm.expires_at[:10] }}">Expires {{ perm.expires_at[:10] }}</span></div>
+                                    {% endif %}
                                 </td>
                                 <td>{{ perm.firm_name or '—' }}</td>
                                 <td>{{ perm.fund_name }}</td>
                                 <td>
                                     {% if perm.vehicle %}
-                                        <span class="badge bg-light text-dark border">{{ perm.vehicle }}</span>
+                                        <span class="pm-chip">{{ perm.vehicle }}</span>
                                     {% else %}
-                                        <span class="text-muted small">All</span>
+                                        <span class="pm-all">All</span>
                                     {% endif %}
                                 </td>
                                 <td>
                                     {% if perm.share_class %}
-                                        <span class="badge bg-light text-dark border">{{ perm.share_class }}</span>
+                                        <span class="pm-chip">{{ perm.share_class }}</span>
                                     {% else %}
-                                        <span class="text-muted small">All</span>
+                                        <span class="pm-all">All</span>
                                     {% endif %}
                                 </td>
                                 <td class="text-muted small">
                                     {% if perm.granted_by %}
-                                        <i class="bi bi-person me-1"></i>{{ perm.granted_by }}
+                                        {{ perm.granted_by }}
                                     {% else %}
                                         <span class="text-muted">—</span>
                                     {% endif %}
@@ -212,28 +254,29 @@
                                     <!-- Revoke form: requires the granter's email to confirm -->
                                     <form method="POST"
                                           action="{{ url_for('dashboard.remove_permission', perm_id=perm.id) }}"
-                                          class="d-flex align-items-center gap-1"
+                                          class="pm-revoke"
                                           onsubmit="return validateRevoke(this, '{{ perm.granted_by or '' }}')">
                                         <input type="email"
                                                name="confirm_email"
                                                class="form-control form-control-sm"
+                                               aria-label="Confirm email to revoke"
                                                placeholder="{% if perm.granted_by %}{{ perm.granted_by }}{% else %}Your email{% endif %}"
                                                title="Enter {% if perm.granted_by %}{{ perm.granted_by }}'s{% else %}your{% endif %} email to confirm removal"
-                                               style="width: 170px; font-size: 0.75rem;">
+                                               >
                                         <button type="submit"
-                                                class="btn btn-sm btn-outline-danger border-0 flex-shrink-0"
+                                                class="flex-shrink-0"
                                                 title="Remove permission">
-                                            <i class="bi bi-x-circle"></i>
+                                            <i class="bi bi-x-circle" aria-hidden="true"></i><span class="visually-hidden">Revoke</span>
                                         </button>
                                     </form>
                                 </td>
                             </tr>
                             {% endfor %}
                         </tbody>
-                    </table>
+                    </table></div>
                 {% else %}
-                    <div class="text-center text-muted py-5">
-                        <i class="bi bi-shield-x fs-1 d-block mb-2 opacity-25"></i>
+                    <div class="pm-empty">
+                        <i class="bi bi-shield-x"></i>
                         No consultants approved yet. Add one using the form.
                         <br>
                         <small>Until you add approvals, all requests will go to the Review Queue.</small>
@@ -248,6 +291,14 @@
 
 {% block scripts %}
 <script>
+    // Mark expiry badges: expired -> red, within 30 days -> amber.
+    document.querySelectorAll('[data-expires]').forEach(function (el) {
+        var d = new Date(el.dataset.expires + 'T23:59:59');
+        if (isNaN(d)) return;
+        var days = (d - new Date()) / 86400000;
+        if (days < 0) { el.className = 'pm-badge exp-expired'; el.textContent = 'Expired ' + el.dataset.expires; }
+        else if (days <= 30) { el.className = 'pm-badge exp-soon'; }
+    });
     /**
      * Client-side pre-check before submitting a revoke form.
      * If the permission has a recorded granter, require the typed email to match.
