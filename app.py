@@ -80,7 +80,7 @@ def create_app():
     # Sessions expire after 8 hours of inactivity
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    app.config["SESSION_COOKIE_SECURE"] = config.IS_PRODUCTION
+    app.config["SESSION_COOKIE_SECURE"] = config.SESSION_COOKIE_SECURE
     app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(hours=8)
 
     # ── Security headers ──────────────────────────────────────────────────────
@@ -126,6 +126,11 @@ def create_app():
     # and we only want the scheduler running in one of them.
     if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         init_scheduler(app)
+        if config.IS_PRODUCTION:
+            # Load the embedding model now so the first real email isn't delayed 15-20 seconds
+            import threading
+            from modules import file_manager
+            threading.Thread(target=file_manager._get_model, daemon=True).start()
 
     return app
 

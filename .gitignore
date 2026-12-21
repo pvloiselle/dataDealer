@@ -37,3 +37,7 @@ uploads/
 
 # Local backups (contain real data)
 backups/
+
+# Demo environment (contains secrets and demo data)
+demo/.env.demo
+demo/data/

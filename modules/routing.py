@@ -49,6 +49,23 @@ def _fund_compatible(requested, firm, file_fund) -> bool:
     return set(req) <= set(fil) or set(fil) <= set(req)
 
 
+def agreement_score(parsed: dict, f: dict) -> int:
+    """
+    How many structured details of the request the file matches exactly
+    (fund, vehicle, share class, data type, time period). Embeddings are poor at
+    telling "Q3 2026" from "Q2 2026"; this breaks ties between near-identical files.
+    """
+    parsed = parsed or {}
+    score = 0
+    if parsed.get("fund_name") and _fund_compatible(parsed["fund_name"], f.get("firm_name"), f.get("fund_name")):
+        score += 1
+    for key, fkey in (("vehicle", "vehicle"), ("share_class", "share_class"),
+                      ("data_type", "data_type"), ("time_period", "time_period")):
+        if parsed.get(key) and _same(parsed[key], f.get(fkey)):
+            score += 1
+    return score
+
+
 def check_approval(sender_email: str, matched_file) -> bool:
     """Is this sender allowed to receive THIS file? Public files need no approval."""
     if not matched_file:

@@ -92,3 +92,8 @@ IS_PRODUCTION = bool(os.getenv("RAILWAY_ENVIRONMENT")) or os.getenv("DATADEALER_
 
 # Hours a forwarded request may stay open before the assignee gets a reminder email
 SLA_HOURS = int(os.getenv("SLA_HOURS", "24"))
+
+# Secure cookies require HTTPS. Hosted deployments (HTTPS) keep the default; set
+# SESSION_COOKIE_SECURE=false only when running production mode on http://localhost.
+_cookie_override = os.getenv("SESSION_COOKIE_SECURE", "").strip().lower()
+SESSION_COOKIE_SECURE = IS_PRODUCTION if not _cookie_override else _cookie_override in ("1", "true", "yes")

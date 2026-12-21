@@ -113,3 +113,22 @@ def test_reupload_of_same_period_supersedes_older_file(tmp_path, monkeypatch):
     sup = conn.execute("SELECT superseded_by FROM files WHERE id=?", (first["id"],)).fetchone()[0]
     conn.close()
     assert sup == second["id"]
+
+
+def test_rerank_prefers_exact_period_among_near_ties(monkeypatch):
+    """Embeddings can't tell Q2 from Q3; exact details must break the tie."""
+    monkeypatch.setattr(file_manager, "generate_embedding", lambda t: [1.0, 0.0])
+    conn = get_db()
+    for fid, period, vec in ((1, "Q2 2026", "[1.0,0.0]"), (2, "Q3 2026", "[0.99,0.14]")):   # Q2 slightly closer
+        conn.execute(
+            "INSERT INTO files (id,filename,file_path,firm_name,asset_class,region,fund_name,vehicle,"
+            "share_class,data_type,time_period,upload_date,embedding,embedding_model) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (fid, f"f{fid}.pdf", "/x", "Acme", "Eq", "US", "Growth", "LP", "I", "monthly_returns",
+             period, "2026-01-01", vec, file_manager.config.EMBEDDING_MODEL))
+    conn.commit(); conn.close()
+    parsed = {"fund_name": "Growth", "firm_name": "Acme", "vehicle": "LP", "share_class": "I",
+              "data_type": "monthly_returns", "time_period": "Q3 2026"}
+    assert file_manager.search_files("q")[0]["filename"] == "f1.pdf"            # embeddings alone: wrong
+    assert file_manager.search_files("q", parsed)[0]["filename"] == "f2.pdf"    # with exact details: right
+    assert file_manager.search_candidates("q", 2, parsed)[0]["filename"] == "f2.pdf"

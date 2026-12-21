@@ -38,7 +38,7 @@ def main(path: str) -> int:
     wrong_sends = wrong_files = wrong_actions = 0
     for case in cases:
         parsed = case["parsed"]
-        match, score = file_manager.search_files(ai_parser.build_search_query(parsed))
+        match, score = file_manager.search_files(ai_parser.build_search_query(parsed), parsed)
         decision = routing.decide_route(case["sender"], parsed, match, score)
         # Evaluate as if the mode were "on", so we measure the rules, not the switch
         would = "auto_send" if decision["would_auto_send"] else "forward"

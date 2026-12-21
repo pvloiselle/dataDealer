@@ -16,6 +16,11 @@ def test_auto_generated_detection(monkeypatch):
     assert eh.is_auto_generated({}, "MAILER-DAEMON@b.com")
     assert eh.is_auto_generated({}, "Us <inbox@us.com>")
     assert not eh.is_auto_generated({"Auto-Submitted": "no"}, "Alice <alice@b.com>")
+    for sender in ("Google Developers <googledevelopers-noreply@google.com>", "google-noreply@google.com",
+                   "CloudPlatform-noreply@google.com", "ads-account-noreply@google.com",
+                   "Do_Not_Reply@bank.com", "no-reply@accounts.google.com"):
+        assert eh.is_auto_generated({}, sender), sender
+    assert not eh.is_auto_generated({}, "Reply Team <reply@consultant.com>")    # real people are not filtered
 
 
 def test_domain_grant_applies_to_every_sender_at_domain():

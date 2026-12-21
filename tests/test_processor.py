@@ -12,12 +12,12 @@ MSG = {"id": "m1", "thread_id": "t1", "sender": "Alice <alice@consultant.com>",
 def mocks(monkeypatch):
     calls = {"sent": [], "forwarded": []}
     monkeypatch.setattr(rp.ai_parser, "parse_email_requests", lambda s, b: [make_parsed()])
-    monkeypatch.setattr(rp.file_manager, "search_candidates", lambda q, n=3: [
+    monkeypatch.setattr(rp.file_manager, "search_candidates", lambda q, n=3, parsed=None: [
         {"id": 1, "filename": "growth_q3.pdf", "fund_name": "Large Cap Growth",
          "time_period": "Q3 2024", "score": 0.9},
         {"id": 2, "filename": "growth_q2.pdf", "fund_name": "Large Cap Growth",
          "time_period": "Q2 2024", "score": 0.8}])
-    monkeypatch.setattr(rp.file_manager, "search_files", lambda q: (make_file(), 0.9))
+    monkeypatch.setattr(rp.file_manager, "search_files", lambda q, parsed=None: (make_file(), 0.9))
     monkeypatch.setattr(rp.email_handler, "send_auto_response",
                         lambda **kw: calls["sent"].append(kw) or "sent-1")
     monkeypatch.setattr(rp.email_handler, "forward_to_consultant",
@@ -52,7 +52,7 @@ def test_on_mode_auto_sends(mocks):
 def test_on_mode_wrong_fund_file_is_forwarded_not_sent(mocks, monkeypatch):
     set_setting("auto_send_mode", "on")
     monkeypatch.setattr(rp.file_manager, "search_files",
-                        lambda q: (make_file(fund_name="Small Cap Value"), 0.95))
+                        lambda q, parsed=None: (make_file(fund_name="Small Cap Value"), 0.95))
     rp.process_email(MSG)
     assert mocks["sent"] == []
     assert len(mocks["forwarded"]) == 1

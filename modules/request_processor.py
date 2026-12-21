@@ -139,10 +139,10 @@ def _process_extra_requests(parent_id, msg, extras, sender_email, sender_verifie
         conn.close()
 
 
-def _alternatives(query, matched_file) -> list:
+def _alternatives(query, matched_file, parsed=None) -> list:
     """Other plausible files (excluding the best match), for a human to choose from."""
     try:
-        cands = file_manager.search_candidates(query, 4)
+        cands = file_manager.search_candidates(query, 4, parsed)
     except Exception as e:
         print(f"[Processor] Could not compute alternative candidates: {e}")
         return []
@@ -160,7 +160,7 @@ def _route_parsed(request_id, msg, parsed, sender_email, sender_verified, assign
     parse_summary = parsed.get("summary", "data request")
 
     query = ai_parser.build_search_query(parsed)
-    matched_file, score = (file_manager.search_files(query) if query else (None, 0.0))
+    matched_file, score = (file_manager.search_files(query, parsed) if query else (None, 0.0))
 
     decision = routing.decide_route(sender_email, parsed, matched_file, score,
                                     sender_verified=sender_verified)
@@ -190,7 +190,7 @@ def _route_parsed(request_id, msg, parsed, sender_email, sender_verified, assign
 
     _forward_uncertain(request_id, msg, parsed, matched_file, score, reason,
                        assigned_to=assigned_to,
-                       candidates=_alternatives(query, matched_file) if query else [])
+                       candidates=_alternatives(query, matched_file, parsed) if query else [])
 
 
 def _set_assignee(request_id, assigned_to) -> None:
@@ -698,7 +698,7 @@ def reprocess_request(request_id: int) -> str:
     if not query:
         return "Cannot re-process: no parsed data available to build a search query."
 
-    matched_file, score = file_manager.search_files(query)
+    matched_file, score = file_manager.search_files(query, parsed)
 
     sender_email = _extract_email_address(row.get("sender_email", ""))
     fund_name   = parsed.get("fund_name")

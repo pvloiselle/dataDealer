@@ -9,6 +9,7 @@ Handles:
 """
 
 import os
+import re
 import base64
 import threading
 from email.mime.multipart import MIMEMultipart
@@ -111,6 +112,10 @@ def is_sender_verified(auth_results: str) -> bool:
     return "dkim=pass" in ar or "spf=pass" in ar
 
 
+# 'noreply', 'no-reply', 'google-noreply', 'do_not_reply', 'ads-account-noreply' ...
+_NOREPLY = re.compile(r"no[-_.]?reply|do[-_.]?not[-_.]?reply")
+
+
 def is_auto_generated(headers: dict, sender: str) -> bool:
     """
     True for out-of-office replies, bounces, mailing-list mail, and the
@@ -128,7 +133,7 @@ def is_auto_generated(headers: dict, sender: str) -> bool:
         addr = addr.split("<")[1].split(">")[0]
     addr = addr.strip()
     local = addr.split("@")[0]
-    if local in ("mailer-daemon", "postmaster") or local.startswith("no-reply") or local.startswith("noreply"):
+    if local in ("mailer-daemon", "postmaster") or _NOREPLY.search(local):
         return True
     own = (config.GMAIL_INBOX_EMAIL or "").strip().lower()
     return bool(own) and addr == own

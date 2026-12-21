@@ -372,9 +372,27 @@ def _score_files(query_text: str) -> list:
     return scored
 
 
-def search_files(query_text: str) -> tuple[dict | None, float]:
-    """Best match for a query: (file_dict, score), or (None, best_score) below the threshold."""
-    scored = _score_files(query_text)
+RERANK_WINDOW = 0.06  # files this close to the top similarity score are tie-broken by exact details
+
+
+def _rerank(scored: list, parsed: dict | None) -> list:
+    """Among near-top candidates, prefer the one that matches the request's exact details."""
+    if not scored or not parsed:
+        return scored
+    from modules import routing
+    top = scored[0][1]
+    near = [fs for fs in scored if top - fs[1] <= RERANK_WINDOW]
+    rest = [fs for fs in scored if top - fs[1] > RERANK_WINDOW]
+    near.sort(key=lambda fs: (routing.agreement_score(parsed, fs[0]), fs[1]), reverse=True)
+    return near + rest
+
+
+def search_files(query_text: str, parsed: dict | None = None) -> tuple[dict | None, float]:
+    """
+    Best match for a query: (file_dict, score), or (None, best_score) below the threshold.
+    Pass the parsed request so near-ties are broken by exact period/vehicle/share class.
+    """
+    scored = _rerank(_score_files(query_text), parsed)
     if not scored:
         print("[Files] No files in database to search.")
         return None, 0.0
@@ -389,10 +407,10 @@ def search_files(query_text: str) -> tuple[dict | None, float]:
     return None, best_score
 
 
-def search_candidates(query_text: str, n: int = 3) -> list:
+def search_candidates(query_text: str, n: int = 3, parsed: dict | None = None) -> list:
     """Top-n files above the similarity threshold as [{id, filename, score, ...}] for human review."""
     out = []
-    for f, sc in _score_files(query_text)[:n]:
+    for f, sc in _rerank(_score_files(query_text), parsed)[:n]:
         if sc >= config.SIMILARITY_THRESHOLD:
             out.append({"id": f["id"], "filename": f["filename"], "fund_name": f["fund_name"],
                         "time_period": f["time_period"], "score": round(sc, 3)})
