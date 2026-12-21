@@ -471,7 +471,7 @@
                                     <div>
                                         <span class="up-file-name" title="{{ f.description or '' }}"
                                               {% if f.superseded_by %}style="text-decoration:line-through;"{% endif %}>
-                                            {{ f.filename }}
+                                            <a href="{{ url_for('dashboard.download_file', file_id=f.id) }}" style="color:inherit;text-decoration:none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" title="Download">{{ f.filename }}</a>
                                         </span>
                                         {% if f.superseded_by %}
                                             <div class="mt-1">

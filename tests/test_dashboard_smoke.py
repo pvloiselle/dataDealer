@@ -100,3 +100,19 @@ def test_production_refuses_insecure_config(monkeypatch):
     monkeypatch.setattr(config, "ADMIN_PASSWORD", "")
     with pytest.raises(RuntimeError, match="SECRET_KEY.*ADMIN_PASSWORD"):
         app_module.create_app()
+
+
+def test_file_download_requires_login_and_serves_file(client, tmp_path):
+    f = tmp_path / "report.pdf"
+    f.write_bytes(b"%PDF-1.4 test")
+    conn = get_db()
+    cur = conn.execute(
+        "INSERT INTO files (filename, file_path, firm_name, asset_class, region, fund_name, data_type, upload_date) "
+        "VALUES ('report.pdf', ?, 'Firm', 'Equity', 'US', 'Fund A', 'factsheet', '2024-01-01')", (str(f),))
+    fid = cur.lastrowid
+    conn.commit(); conn.close()
+    assert client.get(f"/files/{fid}/download").status_code == 302   # not logged in
+    login(client, "bob@x.com")
+    r = client.get(f"/files/{fid}/download")
+    assert r.status_code == 200 and r.data.startswith(b"%PDF")
+    assert client.get("/files/99999/download").status_code == 404

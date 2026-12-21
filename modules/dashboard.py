@@ -26,7 +26,7 @@ Routes:
 
 import datetime
 import functools
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, send_file, abort
 from werkzeug.security import check_password_hash, generate_password_hash
 from extensions import limiter, csrf
 from modules.security import safe_redirect_target
@@ -350,6 +350,19 @@ def upload_check_duplicate():
     rows = conn.execute(query, params).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
+
+
+@bp.route("/files/<int:file_id>/download")
+@require_login
+def download_file(file_id):
+    """Let a logged-in admin or CR member open an uploaded file."""
+    import os
+    conn = get_db()
+    row = conn.execute("SELECT filename, file_path FROM files WHERE id = ?", (file_id,)).fetchone()
+    conn.close()
+    if not row or not row["file_path"] or not os.path.isfile(row["file_path"]):
+        abort(404)
+    return send_file(row["file_path"], as_attachment=True, download_name=row["filename"])
 
 
 @bp.route("/files/<int:file_id>/delete", methods=["POST"])
@@ -869,13 +882,13 @@ def strategy_details():
 
     if vehicle:
         files = conn.execute(
-            "SELECT filename, description, access_level, data_type, time_period "
+            "SELECT id, filename, description, access_level, data_type, time_period "
             "FROM files WHERE firm_name=? AND fund_name=? AND vehicle=? ORDER BY upload_date DESC",
             (firm, fund, vehicle),
         ).fetchall()
     else:
         files = conn.execute(
-            "SELECT filename, description, access_level, data_type, time_period "
+            "SELECT id, filename, description, access_level, data_type, time_period "
             "FROM files WHERE firm_name=? AND fund_name=? ORDER BY upload_date DESC",
             (firm, fund),
         ).fetchall()
