@@ -3,46 +3,46 @@
 
 {% block content %}
 <style>
-.cx-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(15,23,42,.04));overflow:hidden;margin-bottom:24px}
-.cx-h{padding:16px 22px;border-bottom:1px solid var(--dd-border,#e6e8ec)}
-.cx-h h2{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--dd-ink,#0f172a);margin:0}
-.cx-h p{margin:2px 0 0;font-size:13px;color:var(--dd-muted,#64748b)}
+.cx-card{background:var(--dd-surface,#fff);border:1px solid var(--dd-border,#dfe6ec);border-radius:var(--dd-radius-lg,14px);box-shadow:var(--dd-shadow-sm,0 1px 2px rgba(0,15,71,.04));overflow:hidden;margin-bottom:24px}
+.cx-h{padding:16px 22px;border-bottom:1px solid var(--dd-border,#dfe6ec)}
+.cx-h h2{font-size:15px;font-weight: 500;letter-spacing:-.01em;color:var(--dd-ink,#000f47);margin:0}
+.cx-h p{margin:2px 0 0;font-size:13px;color:var(--dd-muted,#5e6b75)}
 .cx-b{padding:20px 22px}
-.cx-card .form-label{font-size:12px;font-weight:500;color:var(--dd-ink-2,#334155);margin-bottom:5px}
-.cx-card .form-control,.cx-card .form-select{border-radius:var(--dd-radius,10px);border-color:var(--dd-border-strong,#d5d9e0)}
-.cx-card .form-control:focus,.cx-card .form-select:focus{border-color:var(--dd-accent,#14a597);box-shadow:0 0 0 3px rgba(20,165,151,.18)}
-.cx-btn{background:var(--dd-accent-600,#0f8a7e);border:1px solid var(--dd-accent-600,#0f8a7e);color:#fff;font-weight:500;border-radius:var(--dd-radius,10px);transition:background .15s}
-.cx-btn:hover{background:var(--dd-accent-700,#0c6f66);border-color:var(--dd-accent-700,#0c6f66);color:#fff}
-.cx-btn:focus-visible{outline:2px solid var(--dd-accent,#14a597);outline-offset:2px;color:#fff}
+.cx-card .form-label{font-size:12px;font-weight:500;color:var(--dd-ink-2,#37424a);margin-bottom:5px}
+.cx-card .form-control,.cx-card .form-select{border-radius:var(--dd-radius,10px);border-color:var(--dd-border-strong,#cbd5dd)}
+.cx-card .form-control:focus,.cx-card .form-select:focus{border-color:var(--dd-accent,#00a8c8);box-shadow:0 0 0 3px rgba(0,168,200,.18)}
+.cx-btn{background:var(--dd-accent-600,#006d9e);border:1px solid var(--dd-accent-600,#006d9e);color:#fff;font-weight:500;border-radius:var(--dd-radius,10px);transition:background .15s}
+.cx-btn:hover{background:var(--dd-accent-700,#002c77);border-color:var(--dd-accent-700,#002c77);color:#fff}
+.cx-btn:focus-visible{outline:2px solid var(--dd-accent,#00a8c8);outline-offset:2px;color:#fff}
 .cx-table{width:100%;font-size:13px;border-collapse:collapse}
-.cx-table th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dd-muted,#64748b);font-weight:600;padding:10px 12px;background:#fafbfc;border-bottom:1px solid var(--dd-border,#e6e8ec);white-space:nowrap}
-.cx-table td{padding:12px;border-bottom:1px solid var(--dd-border,#e6e8ec);vertical-align:middle;color:var(--dd-ink-2,#334155)}
+.cx-table th{font-size:11px;text-transform: none;letter-spacing: 0;color:var(--dd-muted,#5e6b75);font-weight: 500;padding:10px 12px;background:#f8fbfd;border-bottom:1px solid var(--dd-border,#dfe6ec);white-space:nowrap}
+.cx-table td{padding:12px;border-bottom:1px solid var(--dd-border,#dfe6ec);vertical-align:middle;color:var(--dd-ink-2,#37424a)}
 .cx-table tbody tr:last-child td{border-bottom:0}
-.cx-table tbody tr:hover{background:#f9fafb}
-.cx-table-wrap{border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius,10px);overflow:hidden;margin-bottom:18px}
-.cx-chip{display:inline-block;font-size:12px;font-weight:500;border-radius:8px;padding:2px 8px;background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569);border:1px solid var(--dd-border,#e6e8ec)}
+.cx-table tbody tr:hover{background:#f8fbfd}
+.cx-table-wrap{border:1px solid var(--dd-border,#dfe6ec);border-radius:var(--dd-radius,10px);overflow:hidden;margin-bottom:18px}
+.cx-chip{display:inline-block;font-size:12px;font-weight:500;border-radius:8px;padding:2px 8px;background:var(--dd-neutral-bg,#eef2f5);color:var(--dd-neutral,#4b565f);border:1px solid var(--dd-border,#dfe6ec)}
 .cx-chip.warn{background:var(--dd-warn-bg,#fff7e6);color:var(--dd-warn,#b45309);border-color:#f6dfb0}
-.cx-muted{color:var(--dd-muted,#64748b)}
-.cx-del{border:0;background:transparent;color:var(--dd-faint,#94a3b8);border-radius:8px;padding:4px 8px;transition:all .15s}
+.cx-muted{color:var(--dd-muted,#5e6b75)}
+.cx-del{border:0;background:transparent;color:var(--dd-faint,#8d99a3);border-radius:8px;padding:4px 8px;transition:all .15s}
 .cx-del:hover,.cx-del:focus-visible{background:var(--dd-danger-bg,#fef3f2);color:var(--dd-danger,#b42318)}
-.cx-empty{text-align:center;color:var(--dd-muted,#64748b);padding:28px 12px;font-size:13px}
-.cx-empty i{display:block;font-size:28px;color:var(--dd-faint,#94a3b8);margin-bottom:6px}
-.cx-hint{background:var(--dd-info-bg,#eff4ff);color:var(--dd-info,#1d4ed8);border-radius:var(--dd-radius,10px);padding:10px 14px;font-size:13px}
+.cx-empty{text-align:center;color:var(--dd-muted,#5e6b75);padding:28px 12px;font-size:13px}
+.cx-empty i{display:block;font-size:28px;color:var(--dd-faint,#8d99a3);margin-bottom:6px}
+.cx-hint{background:var(--dd-info-bg,#eaf3fb);color:var(--dd-info,#002c77);border-radius:var(--dd-radius,10px);padding:10px 14px;font-size:13px}
 @media (prefers-reduced-motion:reduce){.cx-card *{transition:none!important}}
 .cx-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
 @media (max-width:767px){.cx-modes{grid-template-columns:1fr}}
-.cx-mode{border:1px solid var(--dd-border,#e6e8ec);border-radius:var(--dd-radius,10px);padding:14px 16px;background:var(--dd-surface,#fff);transition:all .15s;position:relative}
-.cx-mode .t{font-weight:600;font-size:14px;color:var(--dd-ink,#0f172a);display:flex;align-items:center;gap:8px}
-.cx-mode .d{font-size:12.5px;color:var(--dd-muted,#64748b);margin-top:6px;line-height:1.5}
-.cx-dot{width:8px;height:8px;border-radius:50%;background:var(--dd-faint,#94a3b8)}
-.cx-mode.off .cx-dot{background:var(--dd-neutral,#475569)}
+.cx-mode{border:1px solid var(--dd-border,#dfe6ec);border-radius:var(--dd-radius,10px);padding:14px 16px;background:var(--dd-surface,#fff);transition:all .15s;position:relative}
+.cx-mode .t{font-weight: 500;font-size:14px;color:var(--dd-ink,#000f47);display:flex;align-items:center;gap:8px}
+.cx-mode .d{font-size:12.5px;color:var(--dd-muted,#5e6b75);margin-top:6px;line-height:1.5}
+.cx-dot{width:8px;height:8px;border-radius:50%;background:var(--dd-faint,#8d99a3)}
+.cx-mode.off .cx-dot{background:var(--dd-neutral,#4b565f)}
 .cx-mode.shadow .cx-dot{background:var(--dd-warn,#b45309)}
 .cx-mode.on .cx-dot{background:var(--dd-success,#15803d)}
-.cx-mode.active{box-shadow:var(--dd-shadow-md,0 4px 12px rgba(15,23,42,.08))}
-.cx-mode.off.active{border-color:var(--dd-neutral,#475569);background:var(--dd-neutral-bg,#f1f3f6)}
+.cx-mode.active{box-shadow:var(--dd-shadow-md,0 4px 12px rgba(0,15,71,.08))}
+.cx-mode.off.active{border-color:var(--dd-neutral,#4b565f);background:var(--dd-neutral-bg,#eef2f5)}
 .cx-mode.shadow.active{border-color:var(--dd-warn,#b45309);background:var(--dd-warn-bg,#fff7e6)}
 .cx-mode.on.active{border-color:var(--dd-success,#15803d);background:var(--dd-success-bg,#ecfdf3)}
-.cx-cur{margin-left:auto;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--dd-ink-2,#334155)}
+.cx-cur{margin-left:auto;font-size:10.5px;text-transform: none;letter-spacing: 0;font-weight: 500;color:var(--dd-ink-2,#37424a)}
 </style>
 <div class="page-header">
     <h1>Configuration</h1>
@@ -116,7 +116,7 @@
             </tbody>
         </table></div>
         {% else %}
-        <div class="cx-hint mb-3" style="background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)">
+        <div class="cx-hint mb-3" style="background:var(--dd-neutral-bg,#eef2f5);color:var(--dd-neutral,#4b565f)">
             <i class="bi bi-info-circle me-1"></i>
             No regions configured yet. Add a region below to enable CR routing.
         </div>
@@ -191,7 +191,7 @@
             </tbody>
         </table></div>
         {% else %}
-        <div class="cx-hint mb-3" style="background:var(--dd-neutral-bg,#f1f3f6);color:var(--dd-neutral,#475569)">
+        <div class="cx-hint mb-3" style="background:var(--dd-neutral-bg,#eef2f5);color:var(--dd-neutral,#4b565f)">
             <i class="bi bi-info-circle me-1"></i>
             No assignments yet.
         </div>

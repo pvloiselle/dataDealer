@@ -3,6 +3,8 @@
 Working log for Claude sessions. Read this first, then update it at the end of every piece of work.
 Last updated: 2026-12-20 (initial creation, from a full read-through of the repo)
 
+Also keep `TRADEOFFS.md` up to date: log every real challenge or tradeoff (what we chose, what we gave up, when to revisit).
+
 ---
 
 ## What this project is
