@@ -377,6 +377,38 @@ def delete_file(file_id):
     return redirect(url_for("dashboard.upload"))
 
 
+@bp.route("/files/<int:file_id>/edit", methods=["GET", "POST"])
+@require_admin
+def edit_file(file_id):
+    """Correct a saved file's classification (admin only)."""
+    f = file_manager.get_file(file_id)
+    if not f:
+        flash("File not found.", "error")
+        return redirect(url_for("dashboard.upload"))
+
+    error, collision = None, None
+    if request.method == "POST":
+        confirm = request.form.get("confirm_replace") == "1"
+        result = file_manager.update_file_metadata(file_id, request.form, confirm_replace=confirm)
+        if result.get("ok"):
+            msg = f"Saved changes to '{f['filename']}'." if result["changed"] else "No changes to save."
+            if result["identity_changed"]:
+                msg += (" Approved senders are matched by firm, fund, vehicle and share class, "
+                        "so check the Permissions page if you changed any of those.")
+            flash(msg, "success")
+            return redirect(url_for("dashboard.upload"))
+        error, collision = result.get("error"), result.get("collision")
+        f = {**f, **{k: request.form.get(k, f.get(k)) for k in file_manager.EDITABLE_FIELDS}}
+
+    conn = get_db()
+    firms = [r[0] for r in conn.execute("SELECT DISTINCT firm_name FROM files WHERE firm_name != '' ORDER BY firm_name")]
+    vehicles = [r[0] for r in conn.execute("SELECT DISTINCT vehicle FROM files WHERE COALESCE(vehicle,'') != '' ORDER BY vehicle")]
+    classes = [r[0] for r in conn.execute("SELECT DISTINCT share_class FROM files WHERE COALESCE(share_class,'') != '' ORDER BY share_class")]
+    conn.close()
+    return render_template("edit_file.html", f=f, error=error, collision=collision,
+                           firms=firms, vehicles=vehicles, share_classes=classes)
+
+
 # ── Permissions ────────────────────────────────────────────────────────────────
 
 @bp.route("/permissions")

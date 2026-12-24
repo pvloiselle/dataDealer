@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Edit file — DataDealer{% endblock %}
+
+{% set styles = [("Not Applicable", "Not Applicable"), ("Active", "Active"), ("Passive", "Passive (Index Tracking)"), ("Smart Beta / Factor", "Smart Beta / Factor")] %}
+{% set asset_classes = ["Equity", "Fixed Income", "Multi-Asset", "Alternatives", "Real Assets", "Cash & Equivalents", "Other"] %}
+{% set regions = [("US", "US"), ("International", "International (Developed ex-US)"), ("Global", "Global (US + International)"), ("Emerging Markets", "Emerging Markets"), ("Other", "Other")] %}
+{% set data_types = [("monthly_returns", "Monthly Returns"), ("quarterly_returns", "Quarterly Returns"), ("annual_returns", "Annual Returns"), ("fee_schedule", "Fee Schedule"), ("factsheet", "Factsheet"), ("aum_data", "AUM Data"), ("attribution_report", "Attribution Report"), ("risk_report", "Risk Report"), ("portfolio_holdings", "Portfolio Holdings"), ("other", "Other")] %}
+{% set cadences = [("", "Ad-hoc / No schedule"), ("monthly", "Monthly"), ("quarterly", "Quarterly"), ("annually", "Annually")] %}
+{% set base_vehicles = ["Mutual Fund", "ETF", "CIT", "LP", "GP", "UCITS", "Offshore Fund", "Separately Managed Account", "Other"] %}
+{% set base_classes = ["Class A", "Class B", "Class C", "Class I", "Class R", "Class Z", "Institutional", "Retail", "Other"] %}
+
+{% block content %}
+<style>
+    .ef-wrap { max-width: 880px; }
+    .ef-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 14px 20px;
+               border-bottom: 1px solid var(--dd-border, #dfe6ec); font-size: 13px; color: var(--dd-muted, #5e6b75); }
+    .ef-meta strong { color: var(--dd-ink, #000f47); font-weight: 500; overflow-wrap: anywhere; }
+    .ef-body { padding: 22px 20px 6px; }
+    .ef-label { font-size: 12.5px; font-weight: 500; color: var(--dd-ink-2, #37424a); margin-bottom: 6px; display: block; }
+    .ef-actions { display: flex; gap: 10px; align-items: center; padding: 18px 20px 22px; }
+    .ef-callout { margin: 0 20px 0; padding: 12px 14px; border-radius: 10px; font-size: 13px; }
+    .ef-callout--warn { background: var(--dd-warn-bg, #fff7e6); border: 1px solid #f6dca8; color: #7c3a07; margin-top: 18px; }
+    .ef-callout--err  { background: var(--dd-danger-bg, #fef3f2); border: 1px solid #fecdca; color: #912018; margin-top: 18px; }
+    .ef-note { font-size: 12.5px; color: var(--dd-muted, #5e6b75); margin: 4px 0 0; }
+</style>
+
+<div class="ef-wrap">
+    <div class="page-header">
+        <div>
+            <h1>Edit file</h1>
+            <p class="text-muted">Correct this file's classification. The search index is rebuilt when you save.</p>
+        </div>
+        <div class="page-header-actions">
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('dashboard.upload') }}"><i class="bi bi-arrow-left me-1"></i>Back to files</a>
+        </div>
+    </div>
+
+    <div class="dd-card">
+        <div class="ef-meta">
+            <span><i class="bi bi-file-earmark-text me-1"></i><strong>{{ f.filename }}</strong></span>
+            <span>Uploaded {{ (f.upload_date or '')[:10] }}</span>
+            {% if f.superseded_by %}<span class="dd-badge dd-badge--neutral">Replaced by a newer file</span>{% endif %}
+            <a href="{{ url_for('dashboard.download_file', file_id=f.id) }}" class="ms-auto"><i class="bi bi-download me-1"></i>Download</a>
+        </div>
+
+        {% if error %}
+            <div class="ef-callout ef-callout--err"><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>
+        {% endif %}
+        {% if collision %}
+            <div class="ef-callout ef-callout--warn">
+                <strong>These details match another current file:</strong> {{ collision.filename }}.
+                Two files cannot both be current for the same firm, fund, vehicle, share class, data type and period.
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" name="confirm_replace" value="1" id="confirm_replace" form="edit-form">
+                    <label class="form-check-label" for="confirm_replace">Save anyway: the older of the two will be marked as replaced.</label>
+                </div>
+            </div>
+        {% endif %}
+
+        <form id="edit-form" method="POST" action="{{ url_for('dashboard.edit_file', file_id=f.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="ef-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="ef-label" for="firm_name">Firm name <span class="text-danger">*</span></label>
+                        <input class="form-control" id="firm_name" name="firm_name" list="firm-list" value="{{ f.firm_name }}" required>
+                        <datalist id="firm-list">{% for x in firms %}<option value="{{ x }}">{% endfor %}</datalist>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="ef-label" for="fund_name">Strategy / fund name <span class="text-danger">*</span></label>
+                        <input class="form-control" id="fund_name" name="fund_name" value="{{ f.fund_name }}" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="ef-label" for="investment_style">Investment style</label>
+                        <select class="form-select" id="investment_style" name="investment_style">
+                            {% for v, label in styles %}<option value="{{ v }}" {{ 'selected' if f.investment_style == v }}>{{ label }}</option>{% endfor %}
+                            {% if f.investment_style and f.investment_style not in styles | map(attribute=0) | list %}<option value="{{ f.investment_style }}" selected>{{ f.investment_style }}</option>{% endif %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ef-label" for="asset_class">Asset class <span class="text-danger">*</span></label>
+                        <select class="form-select" id="asset_class" name="asset_class" required>
+                            {% for v in asset_classes %}<option value="{{ v }}" {{ 'selected' if f.asset_class == v }}>{{ v }}</option>{% endfor %}
+                            {% if f.asset_class and f.asset_class not in asset_classes %}<option value="{{ f.asset_class }}" selected>{{ f.asset_class }}</option>{% endif %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ef-label" for="region">Region <span class="text-danger">*</span></label>
+                        <select class="form-select" id="region" name="region" required>
+                            {% for v, label in regions %}<option value="{{ v }}" {{ 'selected' if f.region == v }}>{{ label }}</option>{% endfor %}
+                            {% if f.region and f.region not in regions | map(attribute=0) | list %}<option value="{{ f.region }}" selected>{{ f.region }}</option>{% endif %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="ef-label" for="vehicle">Vehicle</label>
+                        <input class="form-control" id="vehicle" name="vehicle" list="vehicle-list" value="{{ f.vehicle or '' }}" placeholder="Leave blank if not applicable">
+                        <datalist id="vehicle-list">{% for x in base_vehicles %}<option value="{{ x }}">{% endfor %}{% for x in vehicles if x not in base_vehicles %}<option value="{{ x }}">{% endfor %}</datalist>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ef-label" for="share_class">Share class</label>
+                        <input class="form-control" id="share_class" name="share_class" list="class-list" value="{{ f.share_class or '' }}" placeholder="Leave blank if not applicable">
+                        <datalist id="class-list">{% for x in base_classes %}<option value="{{ x }}">{% endfor %}{% for x in share_classes if x not in base_classes %}<option value="{{ x }}">{% endfor %}</datalist>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ef-label" for="data_type">Data type <span class="text-danger">*</span></label>
+                        <select class="form-select" id="data_type" name="data_type" required>
+                            {% for v, label in data_types %}<option value="{{ v }}" {{ 'selected' if f.data_type == v }}>{{ label }}</option>{% endfor %}
+                            {% if f.data_type and f.data_type not in data_types | map(attribute=0) | list %}<option value="{{ f.data_type }}" selected>{{ f.data_type }}</option>{% endif %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="ef-label" for="time_period">Time period</label>
+                        <input class="form-control" id="time_period" name="time_period" value="{{ f.time_period or '' }}" placeholder="e.g. Q3 2026">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ef-label" for="update_cadence">Update schedule</label>
+                        <select class="form-select" id="update_cadence" name="update_cadence">
+                            {% for v, label in cadences %}<option value="{{ v }}" {{ 'selected' if (f.update_cadence or '') == v }}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ef-label" for="access_level">Who may request this file</label>
+                        <select class="form-select" id="access_level" name="access_level">
+                            <option value="restricted" {{ 'selected' if f.access_level != 'public' }}>Restricted (approved senders only)</option>
+                            <option value="public" {{ 'selected' if f.access_level == 'public' }}>Public (anyone)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="ef-label" for="description">Description</label>
+                        <textarea class="form-control" id="description" name="description" rows="3">{{ f.description or '' }}</textarea>
+                        <p class="ef-note">The description is part of what the AI searches on, so keep it accurate.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="ef-actions">
+                <button type="submit" class="btn btn-primary">Save changes</button>
+                <a href="{{ url_for('dashboard.upload') }}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

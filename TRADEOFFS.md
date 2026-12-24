@@ -81,6 +81,19 @@ Status key: **Open** = still a risk or a gap. **Accepted** = a conscious choice 
 - With auto-send "on", the pipeline replies to whoever emails the inbox. Test only from your own addresses.
 - Roles in the demo: datadealertestuser@ is the DataDealer inbox, pvloiselle@ plays the consultant, pvloiselle2@ plays the CR team member.
 
+### Real public fact sheets loaded into the demo  (Accepted)
+- **Choice (2026-12-24):** 20 public PDFs (fact sheets, plus one commentary and one attribution report) from Vanguard, T. Rowe Price, J.P. Morgan Asset Management, State Street (SPDR) and BlackRock (iShares) were downloaded from the managers' own sites and uploaded into the **demo** database as public files. The demo now holds 27 files: 7 fictional Northwind plus 20 real. Originals are in `demo/data/downloads/` (gitignored).
+- **Gave up:** a clean, fully fictional demo. Real documents make it more convincing, but real fund names now sit beside the fictional ones, and a request for, say, "Core Bond" can now match a real J.P. Morgan file.
+- **Checked:** both demo scenarios still route correctly (preflight READY). Scenario 1 still matches the right Northwind file at 0.82.
+- **Not available:** PIMCO and Capital Group links are dynamic and could not be fetched directly. iShares' US IVV link returned 404, so only the Canadian XUS sheet came from BlackRock. Dimensional publishes holdings files rather than fact sheets, so it was skipped.
+- **Judgment calls:** every file is tagged public (they are public marketing documents). Share classes were corrected by hand where the AI guessed wrong (for example the T. Rowe "T3" file is actually class T4). Non-US versions of the same product (SPY for Australia, XUS for Canada) are tagged region "International" so they do not replace the US sheet.
+- **Undo:** `demo/data/datadealer_demo.db.pre-import.bak` is the database from just before the import.
+
+### AI upload prefill was silently degraded  (Resolved)
+- **Problem:** `pdfplumber` is listed in `requirements.txt` but was not installed in this environment, so the AI metadata step read only filenames and its suggestions were poor. It failed quietly (only a console message).
+- **Fix:** installed the pinned version into `venv/`. Anyone building a fresh environment from `requirements.txt` gets it automatically.
+- **Revisit:** make the Upload page warn visibly when text extraction fails.
+
 ### Demo secrets live in a gitignored file  (Accepted)
 - `demo/.env.demo` holds a copy of the real Anthropic key and the generated logins. It is gitignored and checked before every commit. Never commit it. Demo logins are shown in chat only, not in the repo.
 
@@ -102,6 +115,15 @@ Status key: **Open** = still a risk or a gap. **Accepted** = a conscious choice 
 - **Gave up:** finer control. A CR member can fetch files outside their own region.
 - **Why:** they already see the file names, and they send these files by hand.
 - **Revisit:** limit CR members to files tied to their own requests.
+
+### Editing a file's classification  (Accepted)
+- **Choice (2026-12-24):** admins can edit a saved file from the Upload files page (pencil icon). Saving rebuilds the file's search embedding, so edits change what the AI matches.
+- **Free text for vehicle and share class:** the edit form uses text boxes with suggestions, not the upload form's fixed dropdowns, because many real share classes (Admiral, T1, Unit FLX) are not on the dropdown list. Cost: typos are possible, and the upload form and edit form now differ.
+- **Collisions need a confirmation:** if an edit makes a file identical to another current file, nothing is saved until the admin ticks "save anyway". The older upload is then marked as replaced.
+- **Mistaken strategies are cleaned up:** if an edit leaves the old firm/fund/vehicle/class combination with no files, that Strategy Browser entry is removed. This differs from deleting a file, where the strategy stays on purpose.
+- **Permissions are not changed:** approved senders are matched by firm, fund, vehicle and share class. Renaming a fund can silently stop a permission from matching, so the save message tells the admin to check the Permissions page.
+- **No change history yet:** edits overwrite the old values. An audit trail of who changed what is not built.
+- **Option lists are duplicated** in `upload.html` and `edit_file.html`. Revisit by moving them to one shared place.
 
 ### Not built yet  (Open)
 Permissions by strategy ID, structured logging, a weekly outreach digest email, CSV export of outreach touchpoints, Postgres instead of SQLite, a persistent volume plus backups on Railway.

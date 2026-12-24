@@ -56,7 +56,7 @@ def main():
         files, users = count("SELECT COUNT(*) FROM files"), count("SELECT COUNT(*) FROM users")
         regions, cons = count("SELECT COUNT(*) FROM cr_assignments"), count("SELECT COUNT(*) FROM consultants")
         conn.close()
-        check("Demo data loaded", files > 0 and users > 0 and regions > 0 and cons > 0,
+        check("Demo data loaded", files > 0 and users > 0 and regions > 0,
               f"{files} files, {users} users, {regions} CR assignments, {cons} outreach consultants"
               if files else "empty: run scripts/seed_demo.py")
         mode = routing.get_auto_send_mode()

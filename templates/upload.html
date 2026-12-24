@@ -83,11 +83,14 @@
 
 /* Library table */
 .up-table { margin:0; font-size:13px; color:var(--dd-ink-2,#37424a); }
-.up-table thead th { font-size:11px; text-transform: none; letter-spacing: 0; font-weight: 500; color:var(--dd-muted,#5e6b75); background:#f8fbfd; border-bottom:1px solid var(--dd-border,#dfe6ec); padding:10px 12px; white-space:nowrap; }
-.up-table tbody td { padding:12px; border-color:var(--dd-border,#dfe6ec); vertical-align:middle; }
+.up-table thead th { font-size:11px; text-transform: none; letter-spacing: 0; font-weight: 500; color:var(--dd-muted,#5e6b75); background:#f8fbfd; border-bottom:1px solid var(--dd-border,#dfe6ec); padding:10px 7px; white-space:nowrap; }
+.up-table tbody td { padding:12px 7px; border-color:var(--dd-border,#dfe6ec); vertical-align:middle; }
 .up-table tbody tr { transition:background .12s; }
 .up-table tbody tr:hover { background:#f8fbfd; }
-.up-file { display:flex; align-items:flex-start; gap:10px; min-width:200px; }
+.up-table thead th:last-child, .up-table tbody td:last-child { position:sticky; right:0; z-index:1; background:#fff; box-shadow:-10px 0 10px -10px rgba(0,15,71,.18); }
+.up-table thead th:last-child { background:#f8fbfd; }
+.up-table tbody tr:hover td:last-child { background:#f8fbfd; }
+.up-file { display:flex; align-items:flex-start; gap:8px; min-width:150px; }
 .up-file-ic { width:30px; height:30px; flex:none; border-radius:8px; display:grid; place-items:center; background:var(--dd-neutral-bg,#eef2f5); color:var(--dd-muted,#5e6b75); }
 .up-file-name { font-weight:500; color:var(--dd-ink,#000f47); word-break:break-word; }
 .up-sub { font-size:12px; color:var(--dd-muted,#5e6b75); }
@@ -100,6 +103,8 @@
 .up-del { border:0; background:transparent; color:var(--dd-faint,#8d99a3); width:30px; height:30px; border-radius:8px; display:grid; place-items:center; transition:background .12s,color .12s; }
 .up-del:hover { background:var(--dd-danger-bg,#fef3f2); color:var(--dd-danger,#b42318); }
 .up-del:focus-visible { outline:none; box-shadow:0 0 0 3px var(--dd-danger-bg,#fef3f2),0 0 0 4px var(--dd-danger,#b42318); }
+.up-edit { border:0; background:transparent; color:var(--dd-faint,#8d99a3); width:30px; height:30px; border-radius:8px; display:grid; place-items:center; transition:background .12s,color .12s; }
+.up-edit:hover { background:var(--dd-accent-50,#f0f9fe); color:var(--dd-accent-600,#006d9e); }
 .up-toggle { font-size:13px; font-weight:500; border:1px solid var(--dd-border-strong,#cbd5dd); background:#fff; color:var(--dd-ink-2,#37424a); border-radius:var(--dd-radius,10px); padding:6px 12px; transition:background .12s; }
 .up-toggle:hover { background:#f4f8fb; }
 .up-toggle:focus-visible { outline:none; box-shadow:0 0 0 3px var(--dd-accent-100,#ceecff); }
@@ -515,6 +520,10 @@
                                 {% endif %}
                             </td>
                             <td class="pe-3">
+                              <div style="display:flex;align-items:center;gap:4px;">
+                                <a href="{{ url_for('dashboard.edit_file', file_id=f.id) }}" class="up-edit" title="Edit classification" aria-label="Edit {{ f.filename }}">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
                                 <form method="POST"
                                       action="{{ url_for('dashboard.delete_file', file_id=f.id) }}"
                                       onsubmit="return confirm('Delete {{ f.filename }}? This cannot be undone.')">
@@ -522,6 +531,7 @@
                                         <i class="bi bi-trash3"></i>
                                     </button>
                                 </form>
+                              </div>
                             </td>
                         </tr>
                         {% endfor %}

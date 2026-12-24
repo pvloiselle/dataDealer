@@ -323,6 +323,123 @@ def save_file(file, firm_name: str, asset_class: str, region: str, fund_name: st
     return {"id": file_id, "filename": filename, "file_path": file_path}
 
 
+# ── Editing a saved file's classification ─────────────────────────────────────
+
+EDITABLE_FIELDS = ("firm_name", "asset_class", "region", "fund_name", "vehicle", "share_class",
+                   "investment_style", "data_type", "time_period", "access_level",
+                   "description", "update_cadence")
+_REQUIRED_LABELS = {"firm_name": "Firm name", "asset_class": "Asset class", "region": "Region",
+                    "fund_name": "Strategy / fund name", "data_type": "Data type"}
+
+
+def get_file(file_id: int):
+    """Return one file's row as a dict (without the embedding), or None."""
+    conn = get_db()
+    row = conn.execute("SELECT * FROM files WHERE id = ?", (file_id,)).fetchone()
+    conn.close()
+    if not row:
+        return None
+    d = dict(row)
+    d.pop("embedding", None)
+    return d
+
+
+def _twin_of(conn, file_id: int, c: dict):
+    """Another current file with the same firm/fund/vehicle/class/type/period, if any."""
+    return conn.execute(
+        """SELECT id, filename, upload_date FROM files WHERE id != ? AND superseded_by IS NULL
+           AND LOWER(firm_name)=LOWER(?) AND LOWER(fund_name)=LOWER(?)
+           AND LOWER(COALESCE(vehicle,''))=LOWER(?) AND LOWER(COALESCE(share_class,''))=LOWER(?)
+           AND LOWER(data_type)=LOWER(?) AND LOWER(COALESCE(time_period,''))=LOWER(?)
+           ORDER BY id DESC LIMIT 1""",
+        (file_id, c["firm_name"], c["fund_name"], c["vehicle"], c["share_class"],
+         c["data_type"], c["time_period"]),
+    ).fetchone()
+
+
+def update_file_metadata(file_id: int, data: dict, confirm_replace: bool = False) -> dict:
+    """
+    Change a saved file's classification and rebuild its search embedding.
+
+    Returns one of:
+        {"ok": True, "changed": [field, ...], "identity_changed": bool}
+        {"error": "message"}
+        {"collision": {"id":…, "filename":…}}   (nothing saved; ask the user to confirm)
+
+    If the edit makes this file identical to another current file, nothing is saved
+    until confirm_replace is true; then the older upload is marked as replaced.
+    """
+    c = {k: (data.get(k) or "").strip() for k in EDITABLE_FIELDS}
+    c["investment_style"] = c["investment_style"] or "Not Applicable"
+    for key, label in _REQUIRED_LABELS.items():
+        if not c[key]:
+            return {"error": f"{label} is required."}
+    if c["access_level"] not in ("public", "restricted"):
+        return {"error": "Access level must be public or restricted."}
+
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM files WHERE id = ?", (file_id,)).fetchone()
+        if not row:
+            return {"error": "File not found."}
+        old = dict(row)
+
+        twin = _twin_of(conn, file_id, c) if old["superseded_by"] is None else None
+        if twin and not confirm_replace:
+            return {"collision": {"id": twin["id"], "filename": twin["filename"]}}
+
+        text = build_file_text(c["firm_name"], c["asset_class"], c["region"], c["fund_name"],
+                               c["vehicle"], c["share_class"], c["investment_style"],
+                               c["data_type"], c["time_period"], c["description"])
+        embedding = generate_embedding(text)
+        next_update = _calculate_next_update_date(old["upload_date"], c["update_cadence"])
+
+        conn.execute(
+            """UPDATE files SET firm_name=?, asset_class=?, region=?, fund_name=?, vehicle=?,
+                   share_class=?, investment_style=?, data_type=?, time_period=?, access_level=?,
+                   description=?, update_cadence=?, next_update_date=?, embedding=?, embedding_model=?
+               WHERE id=?""",
+            (c["firm_name"], c["asset_class"], c["region"], c["fund_name"], c["vehicle"],
+             c["share_class"], c["investment_style"], c["data_type"], c["time_period"],
+             c["access_level"], c["description"], c["update_cadence"], next_update,
+             json.dumps(embedding), config.EMBEDDING_MODEL, file_id),
+        )
+
+        conn.execute(
+            """INSERT OR IGNORE INTO strategies
+                   (firm_name, investment_style, asset_class, region, fund_name, vehicle, share_class, created_date)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (c["firm_name"], c["investment_style"], c["asset_class"], c["region"], c["fund_name"],
+             c["vehicle"], c["share_class"], datetime.datetime.now().isoformat()),
+        )
+
+        # An edit that fixes a mistake should not leave the mistaken strategy behind.
+        combo = ("firm_name", "investment_style", "asset_class", "region", "fund_name", "vehicle", "share_class")
+        old_key = tuple((old.get(k) or "") for k in combo)
+        if old_key != tuple(c[k] for k in combo):
+            still_used = conn.execute(
+                "SELECT 1 FROM files WHERE firm_name=? AND investment_style=? AND asset_class=? AND region=? "
+                "AND fund_name=? AND COALESCE(vehicle,'')=? AND COALESCE(share_class,'')=? LIMIT 1", old_key
+            ).fetchone()
+            if not still_used:
+                conn.execute(
+                    "DELETE FROM strategies WHERE firm_name=? AND investment_style=? AND asset_class=? "
+                    "AND region=? AND fund_name=? AND vehicle=? AND share_class=?", old_key)
+
+        if twin and confirm_replace:
+            older, newer = sorted([(old["upload_date"], file_id), (twin["upload_date"], twin["id"])])
+            conn.execute("UPDATE files SET superseded_by=? WHERE id=?", (newer[1], older[1]))
+
+        conn.commit()
+    finally:
+        conn.close()
+
+    changed = [k for k in EDITABLE_FIELDS if (old.get(k) or "") != c[k]]
+    identity = ["firm_name", "fund_name", "vehicle", "share_class", "access_level"]
+    print(f"[Files] File {file_id} edited. Changed: {', '.join(changed) or 'nothing'}")
+    return {"ok": True, "changed": changed, "identity_changed": any(k in changed for k in identity)}
+
+
 # ── Semantic Search ───────────────────────────────────────────────────────────
 
 def _score_files(query_text: str) -> list:
