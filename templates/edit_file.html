@@ -40,7 +40,8 @@
             <span><i class="bi bi-file-earmark-text me-1"></i><strong>{{ f.filename }}</strong></span>
             <span>Uploaded {{ (f.upload_date or '')[:10] }}</span>
             {% if f.superseded_by %}<span class="dd-badge dd-badge--neutral">Replaced by a newer file</span>{% endif %}
-            <a href="{{ url_for('dashboard.download_file', file_id=f.id) }}" class="ms-auto"><i class="bi bi-download me-1"></i>Download</a>
+            <a href="{{ url_for('dashboard.download_file', file_id=f.id) }}" target="_blank" rel="noopener" class="ms-auto"><i class="bi bi-box-arrow-up-right me-1"></i>Open</a>
+            <a href="{{ url_for('dashboard.download_file', file_id=f.id, download=1) }}"><i class="bi bi-download me-1"></i>Download</a>
         </div>
 
         {% if error %}

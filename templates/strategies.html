@@ -80,7 +80,8 @@
 .st-h { font-size:11px; text-transform: none; letter-spacing: 0; font-weight: 500; color:var(--dd-muted,#5e6b75); margin:0 0 10px; display:flex; align-items:center; gap:6px; }
 .st-filecard { border:1px solid var(--dd-border,#dfe6ec); border-radius:var(--dd-radius,10px); padding:12px 14px; margin-bottom:8px; font-size:13px; background:#fff; }
 .st-filecard .fname { font-weight:500; color:var(--dd-ink,#000f47); text-decoration:none; }
-.st-filecard a.fname:hover { color:var(--dd-accent-600,#006d9e); text-decoration:underline; }
+.st-filecard a.fname { color:var(--dd-accent-600,#006d9e); }
+.st-filecard a.fname:hover { color:var(--dd-accent-700,#002c77); text-decoration:underline; }
 .st-filecard .fdesc { color:var(--dd-muted,#5e6b75); font-size:12.5px; margin:6px 0 0; }
 .st-perm-table { width:100%; font-size:13px; border-collapse:separate; border-spacing:0; border:1px solid var(--dd-border,#dfe6ec); border-radius:var(--dd-radius,10px); overflow:hidden; margin-bottom:12px; }
 .st-perm-table th { font-size:11px; text-transform: none; letter-spacing: 0; font-weight: 500; color:var(--dd-muted,#5e6b75); background:#f8fbfd; padding:8px 12px; border-bottom:1px solid var(--dd-border,#dfe6ec); text-align:left; }
@@ -612,7 +613,7 @@ function renderInfoModal(data) {
             html += `<div class="st-filecard">
                 <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
                     <i class="bi bi-file-earmark-text text-muted"></i>
-                    <a class="fname" href="/files/${f.id}/download" title="Download">${esc(f.filename)}</a>
+                    <a class="fname" href="/files/${f.id}/download" target="_blank" rel="noopener" title="Open file">${esc(f.filename)}</a>
                     <span class="st-chip st-chip--count">${dtype}</span>
                     ${f.time_period ? `<span class="st-chip st-chip--count">${esc(f.time_period)}</span>` : ''}
                     <span class="${accessClass} ms-auto"><i class="bi ${accessIcon} me-1"></i>${accessLabel}</span>

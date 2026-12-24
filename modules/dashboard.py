@@ -355,14 +355,18 @@ def upload_check_duplicate():
 @bp.route("/files/<int:file_id>/download")
 @require_login
 def download_file(file_id):
-    """Let a logged-in admin or CR member open an uploaded file."""
+    """Let a logged-in admin or CR member open (or, with ?download=1, download) an uploaded file."""
     import os
     conn = get_db()
     row = conn.execute("SELECT filename, file_path FROM files WHERE id = ?", (file_id,)).fetchone()
     conn.close()
     if not row or not row["file_path"] or not os.path.isfile(row["file_path"]):
         abort(404)
-    return send_file(row["file_path"], as_attachment=True, download_name=row["filename"])
+    # Opens in the browser by default (PDFs, CSVs); ?download=1 forces a download.
+    resp = send_file(row["file_path"], as_attachment=request.args.get("download") == "1",
+                     download_name=row["filename"])
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 @bp.route("/files/<int:file_id>/delete", methods=["POST"])

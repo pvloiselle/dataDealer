@@ -42,11 +42,14 @@ def test_open_redirect_blocked(client):
 
 
 @pytest.mark.parametrize("path", ["/", "/log", "/log?q=q3&status=forwarded", "/review", "/analytics",
-                                  "/config", "/permissions", "/strategies", "/log/export.csv"])
+                                  "/config", "/permissions", "/strategies", "/log/export.csv", "/upload", "/admin/users"])
 def test_admin_pages_render(client, path):
     login(client, "admin@x.com")
+    _add_file()   # so the file library table renders with a row
     r = client.get(path)
     assert r.status_code == 200, path
+    if path == "/upload":
+        assert b'class="up-file-link"' in r.data and b'target="_blank"' in r.data
 
 
 def test_cr_member_cannot_see_admin_pages_but_sees_own_log(client):
@@ -115,6 +118,10 @@ def test_file_download_requires_login_and_serves_file(client, tmp_path):
     login(client, "bob@x.com")
     r = client.get(f"/files/{fid}/download")
     assert r.status_code == 200 and r.data.startswith(b"%PDF")
+    assert "attachment" not in r.headers.get("Content-Disposition", "")          # opens in the browser
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    r = client.get(f"/files/{fid}/download?download=1")
+    assert "attachment" in r.headers["Content-Disposition"]                     # forced download
     assert client.get("/files/99999/download").status_code == 404
 
 

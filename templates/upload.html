@@ -103,6 +103,8 @@
 .up-del { border:0; background:transparent; color:var(--dd-faint,#8d99a3); width:30px; height:30px; border-radius:8px; display:grid; place-items:center; transition:background .12s,color .12s; }
 .up-del:hover { background:var(--dd-danger-bg,#fef3f2); color:var(--dd-danger,#b42318); }
 .up-del:focus-visible { outline:none; box-shadow:0 0 0 3px var(--dd-danger-bg,#fef3f2),0 0 0 4px var(--dd-danger,#b42318); }
+.up-file-link { color:var(--dd-accent-600,#006d9e); text-decoration:none; }
+.up-file-link:hover { color:var(--dd-accent-700,#002c77); text-decoration:underline; }
 .up-edit { border:0; background:transparent; color:var(--dd-faint,#8d99a3); width:30px; height:30px; border-radius:8px; display:grid; place-items:center; transition:background .12s,color .12s; }
 .up-edit:hover { background:var(--dd-accent-50,#f0f9fe); color:var(--dd-accent-600,#006d9e); }
 .up-toggle { font-size:13px; font-weight:500; border:1px solid var(--dd-border-strong,#cbd5dd); background:#fff; color:var(--dd-ink-2,#37424a); border-radius:var(--dd-radius,10px); padding:6px 12px; transition:background .12s; }
@@ -476,7 +478,7 @@
                                     <div>
                                         <span class="up-file-name" title="{{ f.description or '' }}"
                                               {% if f.superseded_by %}style="text-decoration:line-through;"{% endif %}>
-                                            <a href="{{ url_for('dashboard.download_file', file_id=f.id) }}" style="color:inherit;text-decoration:none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" title="Download">{{ f.filename }}</a>
+                                            <a class="up-file-link" href="{{ url_for('dashboard.download_file', file_id=f.id) }}" target="_blank" rel="noopener" title="Open file">{{ f.filename }}</a>
                                         </span>
                                         {% if f.superseded_by %}
                                             <div class="mt-1">
